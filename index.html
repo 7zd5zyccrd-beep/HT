@@ -10,6 +10,41 @@
   wöchentlich und monatlich) und hat deshalb eine eigene Ansicht.
 
   ÄNDERUNGEN
+  v1.230 02.12.2026 Große Prüfung, Stufe 1: Fehler, die Daten oder Fristen
+                    verfälschen. Fristen in Monaten (Fremdprüfungen, Akkus)
+                    liefen am Monatsende in den Folgemonat (31.08. + 6 Monate
+                    war der 03.03. statt der 28.02.); über die Umstellung auf
+                    Winterzeit zählte die App einen Tag zu viel. Ein Zählerstand
+                    wie „abc“ galt als abgelesen und ersetzte den Stand des
+                    Vorquartals – jetzt sagt die App „keine gültige Zahl“.
+                    Auch die Drücke beim Sprinkler müssen Zahlen sein. Eine
+                    Störung mit „Akkutausch“ lässt sich ändern und löschen,
+                    das Tauschdatum geht dann mit zurück; „Akkutausch“ steht
+                    nur noch, wo es Akkus gibt. Nach dem Zählertausch von der
+                    Zählerseite aus steht der neue Zähler da (statt „Nr.
+                    undefined“), ein fehlender Ausbaustand wird nachgefragt.
+                    Im Ablauf: nach „Wieder öffnen“ lässt sich ein falsch
+                    getipptes Ergebnis berichtigen, „Zurücknehmen“ nimmt die
+                    Folge auch mit Notiz zurück, und eine wiederkehrende
+                    Aufgabe mit Ablauf legt die nächste Prüfung nicht mehr
+                    doppelt an. Die geschätzte Dauer reist bei Wiederholungen
+                    mit. Im Kalender steht „Auf einen Tag legen“ nur, wenn es
+                    einen Tag gibt, „Einplanung entfernen“ hat Rückgängig.
+                    Schnelles Tippen: ein Doppeltipp auf eine Aufgabe erledigt
+                    sie nicht mehr (kurze Tippsperre nach dem Seitenwechsel),
+                    das schließende Fenster und das Meldungsband lassen keinen
+                    Tipp mehr durch, zweimal Löschen kurz nacheinander trifft
+                    nicht mehr den Nachbarn. „Rückgängig“ ist größer zu
+                    treffen. Ein Objekt oder eine Zählstelle lässt sich nicht
+                    mehr auf einen vorhandenen Namen umbenennen (das andere
+                    verlor sonst still seine Daten); „;“ im Ort eines Zählers
+                    verschiebt nichts mehr. Ist der Speicher voll, sagt die
+                    App es. Die Sicherung meldet fehlende Grundrisse/Blätter
+                    und fragt nach einem Abbruch des Teilen-Menüs nach;
+                    beschädigte Sicherungen werden beim Einlesen gesäubert,
+                    Blätter aus fremden Dateien vor dem Zeigen entschärft.
+                    Nach dem Ausgeben fragt die App nur noch nach der Dauer,
+                    wenn man noch auf der Seite ist.
   v1.229 28.10.2026 Kalender wie Heute (Jean): Wird eine Aufgabe auf einen
                     Tag gelegt, die Einplanung entfernt oder das rückgängig
                     gemacht, rückt der Kalender weich nach, und die Aufgabe
@@ -2932,6 +2967,8 @@ input.dat{flex:0 0 165px;width:165px;padding:8px 10px;font-size:16px}
 .pos .punkt{border-top:1px solid var(--line);padding-top:8px;margin-top:8px}
 .pos .punkt .ptext{font-size:14px;margin-bottom:6px}
 .pos .punkt input.bar{width:120px}
+/* Keine gültige Zahl (v1.230): roter Rand, „Gang fertig“ bleibt gesperrt. */
+input[aria-invalid]{border-color:var(--dringend);box-shadow:inset 0 0 0 1px var(--dringend)}
 .pos .pfeile{flex:0 0 auto;display:flex;gap:6px}
 /* Dieselben Maße wie ⌖ ↑ ↓ in den Einstellungen (v1.38). */
 .pos .pfeile button{
@@ -3255,7 +3292,10 @@ html.dunkel .dlgbox{border:1px solid var(--line)}
 #toast.on{opacity:1;transform:translateX(-50%)}
 #toast.mitKnopf{pointer-events:auto}   /* links 50 % – sonst bräche sie schon bei halber Breite um */
 #toast .toastKnopf{background:none;border:0;color:inherit;font:inherit;font-weight:600;text-decoration:underline;
-  padding:0 0 0 12px;margin:0;cursor:pointer;-webkit-appearance:none;appearance:none}
+  padding:0 0 0 12px;margin:0;cursor:pointer;-webkit-appearance:none;appearance:none;position:relative}
+/* Größere Trefferfläche (v1.230, DS-3): der Knopf war nur 20 px hoch – und er
+   ist die Rettung nach einem Fehltipp. */
+#toast .toastKnopf::before{content:'';position:absolute;inset:-14px -14px -14px 0}
 /* Material bereitlegen (v1.69): Haken je Posten, darunter klein, wofür. */
 .matKarte{padding-top:6px;padding-bottom:6px}
 #nwMat .matKarte{margin-top:12px}
@@ -4329,8 +4369,8 @@ html.dunkel{--leuchten:#4d4113}
 
 <script>
 'use strict';
-const VERSION = 'v1.229';
-const BUILD   = VERSION + ' · 28.10.2026';
+const VERSION = 'v1.230';
+const BUILD   = VERSION + ' · 02.12.2026';
 /* Zahnrad wie im E-Assistenten: auf der Startseite trägt die Schaltfläche links
    das Symbol und führt in die Einstellungen, sonst den Pfeil zurück. */
 /* Zwei gestapelte Ebenen. Die Zeichnung ist bewusst so gelegt, dass sie das
@@ -4358,7 +4398,21 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;
 /* ---------- Speicher ---------- */
 const Store = {
   get(k, f){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : f; }catch(e){ return f; } },
-  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ return false; } }
+  /* Schlägt das Speichern fehl (Speicher voll), sagt die App es einmal laut und
+     danach oben auf Heute (v1.230, Prüfteam CR-3/DR-2) – bis dahin meldete sie
+     „Erledigt“, behielt es aber nur bis zum Schließen. */
+  fehlt:new Set(), gesagt:false,
+  get voll(){ return this.fehlt.size > 0; },
+  set(k, v){
+    try{ localStorage.setItem(k, JSON.stringify(v)); this.fehlt.delete(k); return true; }
+    catch(e){
+      this.fehlt.add(k);
+      if(!this.gesagt){ this.gesagt = true;
+        setTimeout(() => { try{ hinweis('Speicher voll', 'Die letzte Änderung konnte nicht gespeichert werden. '
+          + 'Bitte jetzt unter Mehr › Einstellungen › Sicherung sichern und danach alte ausgegebene Blätter oder Erledigtes aufräumen.'); }catch(x){} }, 0); }
+      return false;
+    }
+  }
 };
 
 /* --- Bilderspeicher ---------------------------------------------------------
@@ -4872,6 +4926,9 @@ const teilCfg = k => {
   return t;
 };
 const istBar = p => /\(bar\)\s*$/i.test(p);
+/* Ein Druck muss eine Zahl sein (v1.230, KO-4): „abc“ zählte als erfasst und
+   kam so aufs unterschriebene Blatt. */
+const barOk = v => { v = String(v ?? '').trim(); return v !== '' && /^[+-]?[\d\s.,]+$/.test(v) && /\d/.test(v); };
 
 /* --- Zählstellen -----------------------------------------------------------
    Aus "Partei | Medium | Nummer | Ort | Einheit" wird ein Satz Felder. Der
@@ -5302,7 +5359,7 @@ const zeilenJetzt = k => {
 };
 /* Ein Kontrollgang: Datum und je Punkt ein Wert – Zahl bei den Druckpunkten,
    sonst "io" oder "mangel". */
-const gangVoll = (g, punkte) => punkte.every((p, i) => String(g.w[i] ?? '').trim() !== '');
+const gangVoll = (g, punkte) => punkte.every((p, i) => istBar(p) ? barOk(g.w[i]) : String(g.w[i] ?? '').trim() !== '');
 const sprinklerVoll = d =>
   d.woch.length > 0 && d.mon.length > 0 &&
   d.woch.every(g => gangVoll(g, teilCfg('sprinkler').woch)) &&
@@ -5326,7 +5383,9 @@ const inWoche = (iso, jetzt) => {
   const d = new Date(iso + 'T00:00:00');
   return d >= a && d < new Date(a.getTime() + 7 * TAG_MS);
 };
-const tageBis = ende => Math.ceil((ende - tagAnfang(new Date())) / TAG_MS);
+/* Gerundet statt aufgerundet (v1.230): über die Umstellung auf Winterzeit hat
+   ein Tag 25 Stunden, ceil zählte dann einen Tag zu viel. */
+const tageBis = ende => Math.round((tagAnfang(ende) - tagAnfang(new Date())) / TAG_MS);
 const monatsEnde   = j => new Date(j.getFullYear(), j.getMonth() + 1, 1);
 const quartalsEnde = j => new Date(j.getFullYear(), (Math.floor(j.getMonth() / 3) + 1) * 3, 1);
 /* --- Arbeitstage ------------------------------------------------------------
@@ -5416,18 +5475,7 @@ const kalenderwoche = d => {
    Ohne Datum gilt ein Objekt als offen: es ist fällig, nicht erst irgendwann. */
 const alsDatum = iso => { const [j, m, t] = String(iso).split('-').map(Number);
                           return new Date(j, (m || 1) - 1, t || 1); };
-const naechsteISO = (datum, jahre) => {
-  const [j, m, t] = String(datum || '').split('-').map(Number);
-  if(!j) return '';
-  const d = new Date(j + jahre, m - 1, t), z = x => String(x).padStart(2, '0');
-  return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`;
-};
 const monatKurz = iso => { const [j, m] = String(iso).split('-'); return `${m}/${j}`; };
-function frist(datum, jahre){
-  if(!datum || !(jahre > 0)) return {offen:true, faellig:true, tage:0, ziel:''};
-  const ziel = naechsteISO(datum, jahre);
-  return {offen:false, faellig:tageBis(alsDatum(ziel)) < 0, tage:tageBis(alsDatum(ziel)), ziel};
-}
 /* Acht Wochen vorher wird die Ampel gelb – Zeit genug, die Firma zu bestellen. */
 const VORWARN = 56;
 const zeileVon = (k, a) => { const d = DAT[k]; return (d && d.zeilen && d.zeilen[a]) || {}; };
@@ -5471,7 +5519,8 @@ function zeitraumEnde(z){
   return new Date(+j, r[0] === 'Q' ? +r.slice(1) * 3 : +r, 0);
 }
 function zeitraumText(z){
-  const [j, r] = String(z).split('-');
+  const [j, r] = String(z || '').split('-');
+  if(!r) return String(z || '');              // Mangel aus alten Daten ohne Zeitraum (v1.230)
   if(r[0] === 'J') return j;
   const text = r[0] === 'Q' ? `${r.slice(1)}. Quartal` : r[0] === 'H' ? `${r.slice(1)}. Halbjahr`
              : r[0] === 'W' ? `KW ${+r.slice(1)}` : MONATE[+r - 1];
@@ -5637,6 +5686,7 @@ function go(name, push = true){
      dieselbe – wechselArt sagt dann, dass es trotzdem ein Wechsel ist. */
   const von = current, wechsel = von !== name || !!wechselArt, art = wechselArt || (push ? 'vor' : 'zurueck'), titelVor = $('#titel').textContent;
   wechselArt = null;
+  if(wechsel) tippSperre = performance.now() + TIPP_SPERRE;   // (v1.230)
   current = name;
   $$('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + name));
   $('#titel').textContent = name === 'nachweis' && offen ? NW(offen).label.split(' / ')[0]
@@ -5806,8 +5856,23 @@ function bereich(name){
   if(stack[0] === name) zurueckLage = lagen[name + '#0'];
   stack = []; setStack = []; lagen = {};
   go(name, false);
+  /* Ein Reiterwechsel sperrt nicht (v1.230): ein zweiter Tipp trifft wieder
+     den Reiter, und gleich danach „+“ oder die Lupe soll gelten. */
+  tippSperre = 0;
 }
 $$('#reiter [data-reiter]').forEach(b => b.onclick = () => bereich(b.dataset.reiter));
+/* Tippsperre nach dem Seitenwechsel (v1.230, Prüfteam BW-2): iOS liefert einen
+   Doppeltipp als zwei Klicks, der zweite traf auf der eben einblendenden Seite
+   einen Knopf – bis „Als erledigt vermerken“. Ein Knopf auf einer neuen Seite
+   gilt deshalb erst nach einem Augenblick. Die Reiter bleiben frei (ein
+   zweiter Tipp dort tut nichts Unerwartetes). */
+const TIPP_SPERRE = 350;
+let tippSperre = 0;
+document.addEventListener('click', e => {
+  if(!e.isTrusted || performance.now() >= tippSperre) return;
+  if(e.target.closest && e.target.closest('#reiter')) return;
+  e.preventDefault(); e.stopPropagation();
+}, true);
 $('#btnSuche').innerHTML = LUPE_SVG;
 $('#btnSuche').onclick = () => {
   go('suche');
@@ -6031,7 +6096,11 @@ function wegBlenden(karte, tu){
   const a = karte && bewegen(karte, [{opacity:1, transform:'none'}, {opacity:0, transform:'scale(.98)'}], 160, KURVE.rein);
   if(!a){ los(); return; }
   karte.style.pointerEvents = 'none'; karte.style.opacity = '0';
-  a.onfinish = los; setTimeout(los, 260);
+  /* Solange sie ausblendet, nimmt die Seite keine Tipps an (v1.230, BW-1):
+     die Plätze darunter verschieben sich gleich. */
+  const b = bild(); b.style.pointerEvents = 'none';
+  const frei = () => { b.style.pointerEvents = ''; };
+  a.onfinish = () => { frei(); los(); }; setTimeout(() => { frei(); los(); }, 260);
 }
 /* Höhe des Gerüsts = sichtbarer Bereich (v1.94). Geht die Tastatur auf, wird
    #bild kürzer, statt dass iOS die ganze Seite samt Kopfleiste hochschiebt;
@@ -6159,7 +6228,12 @@ function dlgZuruecksetzen(){
        Kopie den echten ihre Wahl. */
     const fo = dlg.querySelectorAll('input,textarea,select'), fk = k.querySelectorAll('input,textarea,select');
     fk.forEach((f, i) => { f.removeAttribute('name'); if(fo[i]){ if(f.type === 'checkbox' || f.type === 'radio') f.checked = fo[i].checked; else f.value = fo[i].value; } });
-    k.setAttribute('aria-hidden', 'true'); k.style.pointerEvents = 'none';
+    /* Die Kopie fängt Tipps, statt sie durchzulassen (v1.230, BW-3): ein
+       Doppeltipp auf „Abbrechen“ traf sonst den Reiter darunter, einer auf
+       „Löschen“ den Löschknopf der nächsten Karte. Auslösen kann sie nichts,
+       cloneNode übernimmt keine onclick. */
+    k.setAttribute('aria-hidden', 'true');
+    k.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); }, true);
     dlg.after(k);
     const kb = k.querySelector('.dlgbox'); if(kb && box) kb.scrollTop = box.scrollTop;
     abgang = k; abgangUnten = unten;
@@ -6474,6 +6548,7 @@ function toastRueck(t, aktion){ toastKnopf(t, 'Rückgängig', () => { weichVorme
 function toastKnopf(t, wort, aktion, ms = 4500){
   const el = $('#toast'), stand = el.classList.contains('on');
   el.innerHTML = `${esc(t)}<button type="button" class="toastKnopf">${esc(wort)}</button><span class="ablauf"></span>`;
+  el.classList.remove('fertig');               // (v1.230, BW-5) sonst läge das Band über offenen Fenstern
   el.classList.add('on', 'mitKnopf');
   /* So lange gilt der Knopf (v1.226); ersetzt die Meldung eine stehende,
      atmet das Band einmal, damit man den neuen Text bemerkt. */
@@ -6481,7 +6556,15 @@ function toastKnopf(t, wort, aktion, ms = 4500){
   if(bewegen(ab, [{transform:'scaleX(1)'}, {transform:'scaleX(0)'}], ms, 'linear')) ab.style.transform = 'scaleX(0)';   // am Ende leer, nicht wieder voll
   if(stand) bewegen(el, [{opacity:1}, {opacity:.6}, {opacity:1}], 160, 'ease-in-out');
   const weg = () => el.classList.remove('on', 'mitKnopf');
-  el.querySelector('button').onclick = () => { clearTimeout(toastTimer); weg(); aktion(); };
+  /* Nach dem Tipp fängt das ausblendende Band noch kurz weitere Tipps ab
+     (v1.230, BW-3): ein Doppeltipp auf „Rückgängig“ traf sonst, was darunter
+     liegt. */
+  el.querySelector('button').onclick = e => {
+    clearTimeout(toastTimer); e.currentTarget.disabled = true;
+    el.classList.remove('on');
+    setTimeout(() => { if(!el.classList.contains('on')) el.classList.remove('mitKnopf'); }, 250);
+    aktion();
+  };
   clearTimeout(toastTimer); toastTimer = setTimeout(weg, ms);
 }
 
@@ -6633,11 +6716,9 @@ const akkuTitel = k => (NW(k) ? NW(k).label : '') + '-Akkus';
 const akkuTaet = k => k === 'rwa' ? 'akku' : 'akku:' + k;
 const akkuAnlassVor = (k, a) => k === 'rwa' ? `akku:${a}@` : `akku:${k}|${a}@`;
 const monateText = m => m % 12 ? `${m} Monate` : m === 12 ? '1 Jahr' : `${m / 12} Jahre`;
-const naechsteMonISO = (datum, mon) => {
-  const [j, m, t] = String(datum || '').split('-').map(Number);
-  if(!j) return '';
-  return isoTag(new Date(j, m - 1 + mon, t));
-};
+/* Über terminPlus (v1.230): 31.08. + 6 Monate ist der 28.02., nicht der 03.03.
+   – new Date(j, m + n, 31) lief bis dahin in den Folgemonat über. */
+const naechsteMonISO = (datum, mon) => String(datum || '').split('-')[0] ? terminPlus(datum, mon, 'monat') : '';
 function fristM(datum, monate){
   if(!datum || !(monate > 0)) return {offen:true, faellig:true, tage:0, ziel:''};
   const ziel = naechsteMonISO(datum, monate);
@@ -6719,6 +6800,10 @@ let fristenUmgestellt = false;
 function fristenUmstellen(){
   if(fristenUmgestellt) return;
   fristenUmgestellt = true;
+  /* Nur einmal je Gerät (v1.230): lief bis dahin bei jedem Start und setzte ein
+     von Hand gewähltes Datum, das zufällig dem alten Vorschlag glich, zurück. */
+  if(Store.get('nwFristUm', false)) return;
+  Store.set('nwFristUm', true);
   let geaendert = false;
   AUFG.forEach(a => {
     const tage = FRIST_TAGE[a.wichtig] || 30;
@@ -7981,6 +8066,7 @@ function wdhFolgeAnlegen(a){
   if(a.plan){ folge.plan = a.plan; folge.stufe = a.stufe; folge.kette = folge.id; }
   if(a.wetter) folge.wetter = a.wetter;
   if(a.reihe) folge.reihe = a.reihe;
+  if(a.schaetz) folge.schaetz = Object.assign({}, a.schaetz);   // (v1.230, AU-8) Schätzung reist mit
   AUFG.push(folge); a.folge = folge.id;
   return {folge, fz};
 }
@@ -8047,18 +8133,23 @@ function ergebnisVorschlagNein(schluessel){
 function planWeiter(a, j, fest){
   const p = a.plan ? planVon(a.plan) : null, s = stufeDerAufgabe(a), e = s && (s.ergebnisse || [])[j];
   if(!p || !e) return '';
+  const vorErg = a.ergebnis;
   a.ergebnis = e.id; a.ergebnisText = ergName(e);
   a.planFolgen = a.planFolgen || {};
   const raus = [];
+  /* Je Ergebnis und Ziel geschlüsselt (v1.230, Prüfteam AU-1): nur nach der
+     Nummer des Ziels galt nach „Wieder öffnen“ und einem anderen Ergebnis
+     dessen erste Folge als schon angelegt – der Ablauf endete still. Alte
+     Zahlenschlüssel gelten nur für das Ergebnis, das damals gewählt war. */
   (e.ziele || []).forEach((z, i) => {
-    const st = stufeVon(p, z.stufe);
-    if(!st || a.planFolgen[i]) return;
+    const st = stufeVon(p, z.stufe), sch = e.id + ':' + i;
+    if(!st || a.planFolgen[sch] || (vorErg === e.id && a.planFolgen[i])) return;
     const frist = fest[j + ':' + i] || zielDatum(a.erledigt || heute(), z);
     const n = {id:neueId(), art:'eigen', quelle:'', k:a.k || '', anlage:a.anlage || '', anlageText:a.anlageText || '',
       punkt:'', titel:st.titel || 'Aufgabe', text:'', notiz:st.notiz || '', zeitraum:'', festgestellt:'',
       angelegt:heute(), frist, wichtig:st.wichtig || 'normal', erneut:[], erledigt:'', vermerk:'',
       plan:p.id, stufe:st.id, kette:a.kette || a.id, vorgaenger:a.id};
-    AUFG.push(n); a.planFolgen[i] = n.id; planWeiter.neue.push(n);
+    AUFG.push(n); a.planFolgen[sch] = n.id; planWeiter.neue.push(n);
     raus.push(`${st.titel || 'Aufgabe'} ${datumKurz(frist)}`);
   });
   const wieder = raus.length ? '' : planWiederholen(a);
@@ -8133,10 +8224,15 @@ function sofortFenster(n, danach, rueck){
    die eben entstandenen Folgen gehen, solange an ihnen nichts getan wurde,
    die Aufgabe bekommt ihren Stand von vorher zurück. Danach geht es zur
    vorigen Ansicht (Seite der Aufgabe oder voriges Fenster). */
+/* Eine Folge, an der noch nichts getan wurde. Die Notiz, die sie vom Schritt
+   geerbt hat, zählt nicht als Eingriff (v1.230, Prüfteam AU-2: „Zurücknehmen“
+   ließ eine solche Folge stehen). */
+const folgeUnberuehrt = f => !!f && !f.erledigt && !f.vorbErledigt
+  && (!f.notiz || f.notiz === ((f.plan && stufeDerAufgabe(f)) || {}).notiz);
 function sofortZurueck(r){
   if(!r || !r.von){ toast('Abgebrochen'); return; }
   const a = r.von, weg = new Set();
-  const unberuehrt = f => f && !f.erledigt && !f.notiz && !f.vorbErledigt;
+  const unberuehrt = folgeUnberuehrt;
   (r.neue || []).forEach(f => { if(unberuehrt(f)) weg.add(f.id); });
   const wdh = a.folge && AUFG.find(x => x.id === a.folge);
   if(a.folge !== (r.vorher || {}).folge && unberuehrt(wdh)) weg.add(wdh.id);
@@ -8499,6 +8595,10 @@ function planWiederholen(a){
   const kette = a.kette || a.id;
   if(AUFG.some(x => x !== a && x.kette === kette && !x.erledigt)) return '';
   const s = p.stufen[0], n = Math.round(+p.wdh.n);
+  /* Steht der Anfang schon offen da – etwa aus der Wiederholung der Aufgabe
+     selbst –, nicht noch einmal (v1.230, Prüfteam AU-3: doppelte Prüfung). */
+  if(AUFG.some(x => x !== a && !x.erledigt && x.plan === p.id && x.stufe === s.id
+     && (x.k || '') === (a.k || '') && (x.anlage || '') === (a.anlage || ''))) return '';
   const frist = zielDatum(a.erledigt || heute(), p.wdh.einh === 'monate' ? {monate:n} : {tage:p.wdh.einh === 'wochen' ? n * 7 : n});
   const neu = {id:neueId(), art:'eigen', quelle:'', k:a.k || '', anlage:a.anlage || '', anlageText:a.anlageText || '',
     punkt:'', titel:s.titel || 'Aufgabe', text:'', notiz:s.notiz || '', zeitraum:'', festgestellt:'',
@@ -9008,10 +9108,13 @@ function renderStufe(){
     sichern(); neu();
   });
   /* Entfernen mit Rückgängig (v1.183): ohne Rückfrage, aber nicht verloren. */
-  box.querySelectorAll('[data-weg]').forEach(b => b.onclick = () => wegBlenden(b.closest('.schrittKarte'), () => {
-    const i = +b.dataset.weg, x = l.splice(i, 1)[0]; sichern(); neu();
+  /* Den Eintrag beim Tipp festhalten, nicht seinen Platz (v1.230, BW-1): ein
+     zweiter Tipp während des Ausblendens entfernte sonst den Nachbarn. */
+  box.querySelectorAll('[data-weg]').forEach(b => b.onclick = () => { const x0 = l[+b.dataset.weg]; wegBlenden(b.closest('.schrittKarte'), () => {
+    const i = l.indexOf(x0); if(i < 0) return;
+    const x = l.splice(i, 1)[0]; sichern(); neu();
     toastRueck(istInfo(x) ? 'Info entfernt' : 'Aktion entfernt', () => { l.splice(i, 0, x); sichern(); neu(); });
-  }));
+  }); });
   $('#schrittNeu').onclick = () => { l.push({id:neueId(), art:'link', text:''}); sichern(); neu(); };
   $('#infoNeu').onclick = () => {
     l.push(ABFALL.termine.length ? {id:neueId(), art:'abfall', text:'', arten:[]}
@@ -9191,7 +9294,7 @@ function renderAufgabe(){
   let kopf = '';
   if(mangel){
     mangelKopf = `
-      <p class="kopfTyp">${esc([n ? n.label : '', 'Kontrolle ' + zeitraumText(a.zeitraum)].filter(Boolean).join(' · '))}</p>
+      <p class="kopfTyp">${esc([n ? n.label : '', a.zeitraum ? 'Kontrolle ' + zeitraumText(a.zeitraum) : ''].filter(Boolean).join(' · '))}</p>
       <p class="aufgKopf">${esc(a.titel)}</p>
       ${a.text ? `<p class="aufgText">${esc(a.text)}</p>` : `<p class="muted small" style="margin:6px 0 0">Keine Bemerkung eingetragen.</p>`}
       <p class="muted small" style="margin:8px 0 0">Festgestellt am ${esc(dText(a.festgestellt))}</p>
@@ -9567,9 +9670,16 @@ function renderAufgabe(){
     /* Eine noch unberührte Folgeaufgabe geht mit zurück, sonst stünde der
        nächste Termin doppelt da. Wurde an ihr schon etwas getan, bleibt sie. */
     const f = a.folge && AUFG.find(x => x.id === a.folge);
-    if(f && !f.erledigt && !f.notiz && !f.vorbErledigt){ AUFG = AUFG.filter(x => x !== f); }
+    if(folgeUnberuehrt(f)){ AUFG = AUFG.filter(x => x !== f); }
     delete a.folge;
     if(a.ablaufFolge === 'nein') delete a.ablaufFolge;   // dann darf wieder gefragt werden (v1.157)
+    /* Unberührte Folgen des Ablaufs gehen mit zurück (v1.230, Prüfteam AU-1):
+       sonst blieb nach einem versehentlich getippten Ergebnis dessen Folge
+       stehen, und das richtige legte keine an. Angefangene bleiben. */
+    Object.entries(a.planFolgen || {}).forEach(([sch, id]) => {
+      const pf = id !== 'nein' && AUFG.find(x => x.id === id);
+      if(pf && folgeUnberuehrt(pf)){ AUFG = AUFG.filter(x => x !== pf); delete a.planFolgen[sch]; }
+    });
     /* Wurde noch keine Folgeaufgabe angelegt, darf das Ergebnis neu gewählt werden (v1.159). */
     if(!Object.values(a.planFolgen || {}).some(x => x !== 'nein')){ delete a.ergebnis; delete a.ergebnisText; delete a.planFolgen; }
     a.erledigt = ''; a.vermerk = ''; saveAufg(); stoerAusAufgabe(a, 'wieder'); renderAufgabe();
@@ -11525,6 +11635,7 @@ function warnZeile(){
     [warnZeitraum(w), l.length > 1 ? `${l.length - 1} weitere` : '', 'DWD'].filter(Boolean).join(' · '));
 }
 function sicherungZeile(gibt){
+  if(Store.voll) return kopfZeile('kopfHinweis warn', 'data-sichern="1"', 'Speicher voll', 'Änderungen werden nicht gespeichert · Jetzt sichern');   // (v1.230)
   if(!gibt) return '';
   const l = letzteSicherung(), h = heute();
   if(l && tagPlus(l, SICHERUNG_TAGE) > h) return '';
@@ -11625,10 +11736,18 @@ function renderWochenplan(){
      ohne sie erst zu öffnen. */
   box.querySelectorAll('[data-aufg]').forEach(b => b.onclick = () => {
     const a = AUFG.find(x => x.id === b.dataset.aufg); if(!a) return;
+    /* Nur anbieten, wenn es einen Tag gibt (v1.230, Prüfteam AU-4): am Wochenende
+       blieb für eine Sonntagsfrist sonst ein leeres Fenster. */
+    const moegl = tage.filter(tg => !a.frist || tg.iso <= a.frist);
     wahlFenster(a.titel || 'Aufgabe', [{text:'Öffnen', tu:() => aufgabeOeffnen(a.id)},
       /* Überfälliges bleibt unter „Überfällig“ (v1.99), Einplanen hilft dort nicht. */
-      ...(!a.frist || a.frist >= heute() ? [{text:'Auf einen Tag legen …', tu:() => tagWaehlen(a, tage.filter(tg => !a.frist || tg.iso <= a.frist))}] : []),
-      ...(a.geplant ? [{text:'Einplanung entfernen', tu:() => { delete a.geplant; saveAufg(); weichVormerken(a.id); renderWochenplan(); toast('Einplanung entfernt'); }}] : [])],
+      ...((!a.frist || a.frist >= heute()) && moegl.length ? [{text:'Auf einen Tag legen …', tu:() => tagWaehlen(a, moegl)}] : []),
+      ...(a.geplant ? [{text:'Einplanung entfernen', tu:() => {
+        const vor = a.geplant;
+        delete a.geplant; saveAufg(); weichVormerken(a.id); renderWochenplan();
+        /* Mit Rückgängig wie das Einplanen (v1.230, AU-12). */
+        toastRueck('Einplanung entfernt', () => { a.geplant = vor; saveAufg(); weichVormerken(a.id); if(current === 'wplan') renderWochenplan(); });
+      }}] : [])],
       e => e.tu(), {unten:true});
   });
 }
@@ -12758,7 +12877,7 @@ function gangKarte(art, punkte, g, idx){
       return `<div class="punkt">
         <div class="ptext">${esc(p)}</div>${mangelHinweis(`sprinkler|${art}|${p}`)}
         ${istBar(p)
-          ? `<input inputmode="decimal" data-p="${i}" value="${esc(wert)}" placeholder="bar" class="bar">`
+          ? `<input inputmode="decimal" data-p="${i}" value="${esc(wert)}" placeholder="bar" class="bar"${wert && !barOk(wert) ? ' aria-invalid="true"' : ''}>`
           : `<div class="seg" data-p="${i}">
                <button type="button" data-w="io"     aria-pressed="${wert === 'io'}">In Ordnung</button>
                <button type="button" data-w="mangel" aria-pressed="${wert === 'mangel'}">Mangel</button>
@@ -12835,6 +12954,8 @@ function renderSprinkler(){
     }));
     box.querySelectorAll('input.bar').forEach(inp => inp.oninput = () => {
       g.w[inp.dataset.p] = inp.value.trim();
+      inp.toggleAttribute('aria-invalid', !!g.w[inp.dataset.p] && !barOk(g.w[inp.dataset.p]));   // (v1.230)
+      const fertig = box.querySelector('[data-abschluss]'); if(fertig) fertig.disabled = !gangVoll(g, punkte);
       if(g.w[inp.dataset.p]) zeitMerken(g, inp.dataset.p);
       abschlussPruefen();
       saveDat(); renderBar();
@@ -15854,6 +15975,9 @@ function listeBauen(box, opt){
         }
         if(!wert){ ta.value = liste[i]; feldHoehe(ta); return; }   // leeren geht nur über Löschen
         if(wert === liste[i]) return;
+        /* Kein Umbenennen auf einen vorhandenen Namen (v1.230, DR-1): die Daten
+           des anderen Eintrags würden still überschrieben. */
+        if(liste.includes(wert)){ toast('Diese Bezeichnung gibt es schon'); ta.value = liste[i]; feldHoehe(ta); return; }
         if(opt.beiUmbenennen) opt.beiUmbenennen(liste[i], wert);
         liste[i] = wert; saveCfg();
         if(opt.nachher) opt.nachher();
@@ -15861,13 +15985,14 @@ function listeBauen(box, opt){
       r.querySelector('[data-weg]').onpointerdown = () => { if(neu) verworfen = true; };
       r.querySelector('[data-weg]').onclick = () => {
         if(neu){ zeichnen(false); return; }
-        const liste = opt.liste();
+        const liste = opt.liste(), wert = liste[i];   // Eintrag statt Platz merken (v1.230, BW-1)
         frage(opt.wort + ' löschen',
-          `„${liste[i]}“ verschwindet aus der Liste.`
+          `„${wert}“ verschwindet aus der Liste.`
           + (opt.loeschHinweis ? '\n\n' + opt.loeschHinweis : ''),
           'Löschen', () => wegBlenden(r, () => {
-            if(opt.beiLoeschen) opt.beiLoeschen(i);
-            liste.splice(i, 1); if(i < basis) basis--; saveCfg(); toast('Gelöscht');
+            const j = liste.indexOf(wert); if(j < 0) return;
+            if(opt.beiLoeschen) opt.beiLoeschen(j);
+            liste.splice(j, 1); if(j < basis) basis--; saveCfg(); toast('Gelöscht');
             zeichnen(false); menueAuffrischen();
             if(opt.nachher) opt.nachher();
           }));
@@ -16225,6 +16350,9 @@ function objektKarten(box, k, nachZeichnen){
         }
         if(!wert){ ta.value = liste[i]; feldHoehe(ta); return; }   // leeren geht nur über Löschen
         if(wert === liste[i]) return;
+        /* Kein Umbenennen auf einen vorhandenen Namen (v1.230, DR-1): Prüfdatum,
+           Akku, Marke und Verlauf des anderen Objekts gingen sonst still verloren. */
+        if(liste.includes(wert)){ toast('Dieses Objekt gibt es schon'); ta.value = liste[i]; feldHoehe(ta); return; }
         anlageUmbenennen(k, liste[i], wert);
         if(objFrisch.delete(k + '|' + liste[i])) objFrisch.add(k + '|' + wert);
         liste[i] = wert; saveCfg();
@@ -16260,13 +16388,14 @@ function objektKarten(box, k, nachZeichnen){
       r.querySelector('[data-weg]').onpointerdown = () => { if(neu) verworfen = true; };
       r.querySelector('[data-weg]').onclick = () => {
         if(neu){ zeichnen(false); return; }
-        const liste = teilCfg(k).anlagen;
+        const liste = teilCfg(k).anlagen, wert = liste[i];   // Eintrag statt Platz merken (v1.230, BW-1)
         frage('Objekt löschen',
-          `„${liste[i]}“ verschwindet aus der Liste.\n\n`
+          `„${wert}“ verschwindet aus der Liste.\n\n`
           + (NW(k).art === 'fremd' ? 'Prüfdatum, Bemerkung' : 'Das bisher Erfasste') + ' und die Stelle im Grundriss bleiben gespeichert – '
           + 'wer das Objekt mit demselben Namen wieder anlegt, findet alles wieder.',
           'Löschen', () => wegBlenden(r, () => {
-            liste.splice(i, 1); if(i < basis) basis--; saveCfg(); toast('Gelöscht');
+            const j = liste.indexOf(wert); if(j < 0) return;
+            liste.splice(j, 1); if(j < basis) basis--; saveCfg(); toast('Gelöscht');
             zeichnen(false); menueAuffrischen();
           }));
       };
@@ -16420,17 +16549,24 @@ function stellenZeichnen(mitNeuer){
   box.querySelectorAll('.stelle').forEach(r => {
     const i = +r.dataset.i, neu = i < 0;
     const feld = f => r.querySelector(`[data-f="${f}"]`);
+    /* „;“ trennt die Angaben in der gespeicherten Zeile – in einem Feld wird
+       es zum Komma (v1.230, DR-7: „Keller; HV links“ verschob sonst die Einheit). */
     const zeileBauen = () => ['partei', 'medium', 'nr', 'ort', 'einheit']
-      .map(f => (feld(f).value || '').trim()).join(' ; ');
+      .map(f => (feld(f).value || '').replace(/;/g, ',').trim()).join(' ; ');
+    const gibtEs = (key, ohne) => t.stellen.some((s, j) => j !== ohne && stelleLesen(s).key === key);
     const sichern = () => {
       const zeile = zeileBauen(), jetzt = stelleLesen(zeile);
       if(neu){
         if(!jetzt.partei && !jetzt.nr) return;      // eine leere Karte zählt nicht
+        if(gibtEs(jetzt.key, -1)){ toast('Diese Zählstelle gibt es schon'); return; }   // (v1.230)
         t.stellen.push(zeile); saveCfg(); toast('Hinzugefügt');
         stellenZeichnen(false); menueAuffrischen();
         return;
       }
       const alt = stelleLesen(t.stellen[i]);
+      /* Nicht auf eine vorhandene Zählstelle umbenennen (v1.230): deren Stände
+         würden überschrieben. */
+      if(alt.key !== jetzt.key && gibtEs(jetzt.key, i)){ toast('Diese Zählstelle gibt es schon'); stellenZeichnen(false); return; }
       if(alt.key !== jetzt.key) stelleUmbenennen(alt.key, jetzt.key);
       t.stellen[i] = zeile; saveCfg();
     };
@@ -16459,13 +16595,14 @@ function stellenZeichnen(mitNeuer){
     r.querySelector('[data-weg]').onpointerdown = () => { if(neu) verworfen = true; };
     r.querySelector('[data-weg]').onclick = () => {
       if(neu){ stellenZeichnen(false); return; }
-      const z = stelleLesen(t.stellen[i]);
+      const z = stelleLesen(t.stellen[i]), roh = t.stellen[i];   // Eintrag statt Platz merken (v1.230, BW-1)
       frage('Zählstelle löschen',
         `„${z.partei} · ${z.medium}${z.nr ? ', ' + z.nr : ''}“ verschwindet aus der Liste.\n\n`
         + 'Der Stand des Vorquartals, der laufende Wert und die Stelle im Grundriss bleiben '
         + 'gespeichert – wer die Zählstelle mit denselben Angaben wieder anlegt, findet alles wieder.',
         'Löschen', () => wegBlenden(r, () => {
-          t.stellen.splice(i, 1); if(i < stellenBasis) stellenBasis--; saveCfg(); toast('Gelöscht');
+          const j = t.stellen.indexOf(roh); if(j < 0) return;
+          t.stellen.splice(j, 1); if(j < stellenBasis) stellenBasis--; saveCfg(); toast('Gelöscht');
           stellenZeichnen(false); menueAuffrischen();
         }));
     };
@@ -16495,6 +16632,18 @@ function setTausch(box){
 }
 function tauschVermerken(){
   const {voll, unvoll} = tauschSammeln();
+  /* Ohne Ausbaustand fehlt dem alten Zähler sein Verbrauch im Quartal
+     (v1.230, KO-8) – nachfragen statt still weiter. */
+  const ohneAus = voll.filter(x => zahl(x.aus) == null);
+  if(ohneAus.length && !tauschVermerken.ausOk){
+    frage('Ausbaustand fehlt',
+      `Bei ${ohneAus.length === 1 ? 'einem Zähler' : ohneAus.length + ' Zählern'} fehlt der Ausbaustand:\n\n`
+      + ohneAus.map(x => '• ' + x.wer).join('\n')
+      + '\n\nOhne ihn lässt sich der Verbrauch des alten Zählers in diesem Quartal nicht rechnen.',
+      'Trotzdem weiter', () => { tauschVermerken.ausOk = true; try{ tauschVermerken(); } finally { tauschVermerken.ausOk = false; } });
+    $('#dlgNein').textContent = 'Nachtragen';
+    return;
+  }
   /* Ein Haken ohne neue Nummer ginge sonst stillschweigend verloren. */
   if(unvoll.length){
     frage('Neue Nummer fehlt',
@@ -16597,6 +16746,10 @@ function tauschAnwenden(dran){
     aufgabenUmhaengen('medien', x.key, neuStelle.key);
     wegUmhaengen('medien', x.key, neuStelle.key);
     historieUmhaengen('medien', x.key, neuStelle.key);
+    /* Kam man von der Seite dieses Zählers, zeigt sie danach den neuen
+       (v1.230, KO-7: sonst „Nr. undefined“ und leere Ablesungen). */
+    if(typeof verlaufZiel !== 'undefined' && verlaufZiel && verlaufZiel.k === 'medien' && verlaufZiel.id === x.key)
+      verlaufZiel.id = neuStelle.key;
   });
   saveCfg(); saveAlt(); saveDat(); saveTausch();
   return getan;
@@ -19141,17 +19294,32 @@ async function alsDateiSichern(){
      Teilen-Menü – iOS lehnt das ab. */
   if(sichernLaeuft) return;
   sichernLaeuft = true;
-  try{ if(await dateiSichernLauf()){
+  const fertig = () => {
     Store.set('nwSicherung', heute());
-    toast('Gesichert');
+    /* Fehlten Grundrisse oder Blätter, sagt es die Meldung (v1.230, DR-3). */
+    if(sicherLuecke) hinweis('Gesichert – mit Lücke', `${sicherLuecke} konnten nicht gelesen werden und fehlen in der Datei. `
+      + 'Beim Einlesen bleiben die vorhandenen auf dem anderen Gerät stehen.');
+    else toast('Gesichert');
     sicherStandZeigen();
     if(current === 'home') renderHome();
-  } }finally{ sichernLaeuft = false; }
+  };
+  try{
+    const r = await dateiSichernLauf();
+    if(r === 'abbruch'){
+      /* iOS meldet auch nach dem Sichern in „Dateien“ manchmal einen Abbruch –
+         wie beim Blatt nachfragen (v1.230, DR-6), sonst bliebe die Erinnerung. */
+      frage('Wurde die Sicherung gespeichert?', 'Das Teilen-Menü wurde geschlossen. Nur nach „Ja“ gilt heute als gesichert.',
+        'Ja, gespeichert', fertig);
+      $('#dlgNein').textContent = 'Nein';
+    }else if(r) fertig();
+  }finally{ sichernLaeuft = false; }
 }
+let sicherLuecke = '';
 /* Liefert true, wenn die Datei hinausging: Teilen lief durch oder – ohne
    Teilen – der Download wurde angestoßen. */
 async function dateiSichernLauf(){
   let plaene = [], quellen = [];
+  sicherLuecke = '';
   try{
     plaene = await Promise.all(((await Bilder.alle()) || []).map(async pl =>
       ({id:pl.id, name:pl.name, stand:pl.stand, quelle:pl.quelle, seite:pl.seite,
@@ -19162,9 +19330,11 @@ async function dateiSichernLauf(){
     quellen = await Promise.all(((await Bilder.quellenAlle()) || []).map(async q =>
       ({id:q.id, stand:q.stand,
         daten:await blobZuText(new Blob([q.daten], {type:'application/pdf'}))})));
-  }catch(e){ /* ohne Bilderspeicher eben ohne Pläne */ }
-  let historie = [];
-  try{ historie = await Historie.alle(); }catch(e){ /* ohne Speicher ohne Historie */ }
+  }catch(e){ plaene = undefined; quellen = undefined; sicherLuecke = 'Grundrisse'; }
+  /* Schlägt das Lesen fehl, fehlt der Eintrag ganz (v1.230, DR-3): eine leere
+     Liste hätte beim Einlesen die Blätter des anderen Geräts gelöscht. */
+  let historie;
+  try{ historie = await Historie.alle(); }catch(e){ sicherLuecke = sicherLuecke ? 'Grundrisse und ausgegebene Blätter' : 'Ausgegebene Blätter'; }
   /* Der Stand der Wetterregeln reist seit v1.57 mit: ohne ihn stünde auf dem
      neuen Gerät der Saisonzähler wieder bei 0 und eine Regel wie „Erster Frost“
      schlüge ein zweites Mal an. Die Wetterdaten selbst bleiben draußen, die holt
@@ -19182,8 +19352,8 @@ async function dateiSichernLauf(){
     if(navigator.canShare && navigator.canShare({files:[datei]})){
       try{ await navigator.share({files:[datei]}); }
       catch(e){
-        /* Abbruch in iOS: nichts melden, aber auch nicht als gesichert zählen. */
-        if(e && e.name === 'AbortError') return false;
+        /* Abbruch in iOS: nicht still als gesichert zählen, sondern nachfragen. */
+        if(e && e.name === 'AbortError') return 'abbruch';
         throw e;
       }
     }else{
@@ -19195,7 +19365,24 @@ async function dateiSichernLauf(){
     return true;
   }catch(e){ toast('Sichern nicht möglich'); return false; }
 }
+/* Eine Sicherung erst säubern, dann schreiben (v1.230, Prüfteam DR-4): ein
+   einziger leerer Eintrag brach das Einlesen mittendrin ab, danach startete
+   die App nicht mehr. Listen behalten nur echte Einträge, Aufgaben ohne
+   Kennung bekommen eine. */
+function paketSaeubern(p){
+  const obj = x => x && typeof x === 'object' && !Array.isArray(x);
+  ['aufg', 'termine', 'stoerungen', 'buch', 'tausch', 'historie', 'plaene', 'quellen'].forEach(k => {
+    if(Array.isArray(p[k])) p[k] = p[k].filter(obj);
+  });
+  if(Array.isArray(p.aufg)) p.aufg.forEach(a => { if(!a.id) a.id = neueId(); if(!Array.isArray(a.erneut)) a.erneut = []; });
+  if(Array.isArray(p.termine)) p.termine.forEach(t => { if(!t.id) t.id = neueId(); });
+  ['cfg', 'dat', 'alt', 'exp', 'akku', 'taet', 'mat', 'vorb', 'abfall', 'regelstand', 'hinweise'].forEach(k => {
+    if(k in p && !obj(p[k])) delete p[k];
+  });
+  return p;
+}
 async function paketUebernehmen(paket){
+  paketSaeubern(paket);
   CFG = Object.assign({}, CFG_STD, paket.cfg || {});
   CFG.teile = CFG.teile || {};
   CFG.orte  = CFG.orte  || {};
@@ -19283,6 +19470,7 @@ $('#cfgFile').onchange = e => {
     let paket = null;
     try{ paket = JSON.parse(leser.result); }catch(x){ /* unten abgefangen */ }
     if(!paket || paket.format !== CFG_FORMAT){ toast('Keine Datei dieser App'); return; }
+    if(typeof paket.stand !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(paket.stand)) paket.stand = '';   // (v1.230, DR-4)
     frage('Sicherung einlesen',
       `Die Datei vom ${dText(paket.stand || '')} ersetzt sämtliche Einstellungen und Daten `
       + 'dieses Geräts: Gebäude, Prüfer, Objektlisten, Checklisten, Zähler, laufende '
@@ -20140,9 +20328,26 @@ function blattAusHistorie(e){
   wrap.appendChild(traeger);
   const stil = m[1].replace(/:root/g, ':host')
     + '\n.paper + .paper{margin-top:12px}';
-  if(traeger.attachShadow) traeger.attachShadow({mode:'open'}).innerHTML = `<style>${stil}</style>${m[2]}`;
-  else traeger.innerHTML = m[2];
+  const koerper = blattEntschaerfen(m[2]);
+  if(traeger.attachShadow) traeger.attachShadow({mode:'open'}).innerHTML = `<style>${stil}</style>${koerper}`;
+  else traeger.innerHTML = koerper;
   go('blatt');
+}
+/* Ein Blatt kann aus einer fremden Sicherungsdatei stammen (v1.230, Prüfteam
+   DR-5): vor dem Zeigen alles entfernen, was Code ausführen könnte – Skripte,
+   eingebettete Seiten, on…-Attribute, javascript:-Verweise. DOMParser baut
+   untätig, dort läuft nichts. */
+function blattEntschaerfen(html){
+  const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
+  doc.querySelectorAll('script, iframe, object, embed, frame, frameset, base, meta, link, form').forEach(el => el.remove());
+  doc.querySelectorAll('*').forEach(el => [...el.attributes].forEach(a => {
+    const v = a.value.trim(), n = a.name.toLowerCase();
+    if(n.startsWith('on') || n === 'srcset' || n === 'action' || n === 'formaction'
+       || (n === 'src' && !/^data:image\//i.test(v))
+       || ((n === 'href' || n === 'xlink:href') && !/^(#|https?:|mailto:|data:image\/)/i.test(v)))
+      el.removeAttribute(a.name);
+  }));
+  return doc.body.innerHTML;
 }
 
 function fassungLoeschen(e){
@@ -20408,7 +20613,8 @@ function verlaufStoer(v){
       <label class="field"><span>Am</span><input type="date" id="stoerDatum" class="schmal" value="${esc(f.datum)}"></label>
       <label class="field"><span>Was war</span><input id="stoerWas" value="${esc(f.was)}" placeholder="z.B. Störmeldung, Klappe öffnete nicht"></label>
       <div class="field"><span>Behoben durch</span><div class="chips" id="stoerWeg">${
-        STOER_WEG.map(([w, t]) => `<button type="button" data-weg="${w}" aria-pressed="${f.weg === w}">${esc(t)}</button>`).join('')}</div></div>
+        /* „Akkutausch“ nur, wo es Akkus gibt (v1.230, KO-14). */
+        STOER_WEG.filter(([w]) => w !== 'akku' || akkuAktiv(v.k) || f.weg === 'akku').map(([w, t]) => `<button type="button" data-weg="${w}" aria-pressed="${f.weg === w}">${esc(t)}</button>`).join('')}</div></div>
       <label class="field"><span>Vermerk</span><input id="stoerVermerk" value="${esc(f.vermerk)}" placeholder="z.B. Firma, Teil"></label>
       <div class="field"><span>Dauer (freiwillig)</span><div id="stoerDauer"></div></div>
       <button class="btn primary" id="stoerSpeichern">${f.id ? 'Speichern' : 'Störung vermerken'}</button>
@@ -20469,13 +20675,29 @@ function stoerVerdrahten(v){
     const s = STOER.find(x => x.id === f.id);
     const a = s && s.aufg && AUFG.find(x => x.id === s.aufg);
     if(a && !a.erledigt){ AUFG = AUFG.filter(x => x !== a); saveAufg(); }
+    if(s) stoerAkkuZurueck(s);                 // (v1.230, KO-6)
     STOER = STOER.filter(x => x.id !== f.id); saveStoer();
     stoerForm = null; renderVerlauf();
   });
 }
+/* Den Akkutausch einer Störung zurücknehmen (v1.230, Prüfteam KO-6): wurde der
+   Weg geändert, das Datum berichtigt oder die Störung gelöscht, stand das neue
+   Tauschdatum bis dahin weiter da – der nächste Tausch erst Jahre später. Nur,
+   solange das Datum noch das von der Störung gesetzte ist. */
+function stoerAkkuZurueck(s){
+  if(!s.akkuGesetzt) return;
+  const z = akkuZeile(s.k, s.anlage), setz = s.akkuSetz || s.datum;
+  if(z && z.akkuDatum === setz){
+    z.akkuDatum = s.akkuAlt || '';
+    if(s.akkuHist) Historie.weg(s.akkuHist).catch(() => {});
+    saveAkku();
+  }
+  ['akkuGesetzt', 'akkuAlt', 'akkuMonate', 'akkuSetz', 'akkuHist'].forEach(x => delete s[x]);
+}
 function stoerSpeichern(v, f){
   let s = f.id ? STOER.find(x => x.id === f.id) : null;
   if(!s){ s = {id:neueId(), k:v.k, anlage:v.id, angelegt:heute()}; STOER.push(s); }
+  if(s.akkuGesetzt && (f.weg !== 'akku' || f.datum !== (s.akkuSetz || s.datum))) stoerAkkuZurueck(s);
   Object.assign(s, {datum:f.datum, was:f.was, weg:f.weg, vermerk:f.vermerk});
   if(f.dauer) s.dauer = nurDauer(f.dauer); else delete s.dauer;
   /* Akkutausch: einmal je Störung ins Tauschdatum, das bisherige bleibt als
@@ -20484,7 +20706,8 @@ function stoerSpeichern(v, f){
     const z = akkuZ(s.k, s.anlage);
     if(!z.akkuDatum || s.datum > z.akkuDatum){
       if(z.akkuDatum){ s.akkuAlt = z.akkuDatum; s.akkuMonate = akkuMonate(z.akkuTyp) || 0; }
-      datumAbloesen('akku', s.k, s.anlage, z, 'akkuDatum', 'akkuSeit', s.datum);
+      const e = datumAbloesen('akku', s.k, s.anlage, z, 'akkuDatum', 'akkuSeit', s.datum);
+      s.akkuSetz = s.datum; if(e) s.akkuHist = e.id;   // zum Zurücknehmen (v1.230)
       saveAkku();
     }
     s.akkuGesetzt = true;
@@ -20659,9 +20882,13 @@ async function histMedLaden(){
 }
 
 /* Was an einem Stand auffällt – als Liste von Sätzen, leer heißt unauffällig. */
+/* Kein gültiger Stand (v1.230): Buchstaben oder gar keine Zahl. Bis dahin galt
+   „abc“ als abgelesen, kam aufs Blatt und ersetzte den Stand des Vorquartals. */
+const standUngueltig = stand => !!stand && (zahl(stand) == null || /[^\d.,\s+-]/.test(stand));
 function standGruende(d, key){
   const stand = String(((d && d.stand) || {})[key] ?? '').trim();
   const z = stellen().find(x => x.key === key);
+  if(standUngueltig(stand)) return ['Das ist keine gültige Zahl.'];
   const jetzt = zahl(stand);
   if(!stand || !z || jetzt == null) return [];
   const quartal = quartalVon(d.datum || heute());
@@ -20691,7 +20918,8 @@ const quittiert = (d, key) => {
   const q = ((d && d.quitt) || {})[key];
   return !!q && q.wert === String(((d && d.stand) || {})[key] ?? '').trim();
 };
-const unbestaetigt = (d, key) => !quittiert(d, key) && standGruende(d, key).length > 0;
+const unbestaetigt = (d, key) => standUngueltig(String(((d && d.stand) || {})[key] ?? '').trim())
+  || (!quittiert(d, key) && standGruende(d, key).length > 0);
 const unbestaetigtZahl = d => d ? stellen().filter(z => unbestaetigt(d, z.key)).length : 0;
 /* Kartenklasse: auffällig und unbestätigt trägt den Balken wie ein Mangel. */
 const standKlasse = (d, key) => unbestaetigt(d, key) ? ' mangel'
@@ -20759,8 +20987,15 @@ function pruefFenster(d, key, gruende, fertig){
   const name = `${z.partei} · ${medienNamen()[key] || z.medium}`;
   const stand = String(d.stand[key] ?? '').trim();
   const alt = MED_ALT[key];
-  const {verbrauch} = verbrauchVon(d, z, quartalVon(d.datum || heute()));
   pruefOffen = true;
+  if(standUngueltig(stand)){
+    /* Eine Nicht-Zahl lässt sich nicht bestätigen, nur berichtigen (v1.230). */
+    frage('Zählerstand prüfen', `${name} (Nr. ${z.nr})\nEingegeben: ${stand}\n\nDas ist keine gültige Zahl. Bitte nur Ziffern und Komma eingeben.`,
+      'Korrigieren', () => { pruefOffen = false; fertig(false); });
+    $('#dlgNein').hidden = true;
+    return;
+  }
+  const {verbrauch} = verbrauchVon(d, z, quartalVon(d.datum || heute()));
   frage('Zählerstand prüfen',
     `${name} (Nr. ${z.nr})\n`
     + `Eingegeben: ${zahlText(zahl(stand))} ${z.einheit}\n`
@@ -21319,26 +21554,29 @@ async function ausgebenLauf(){
      braucht auch die Stände des Vorquartals, wie sie VOR dieser Ausgabe
      standen – ein Zurückholen stellt sie wieder her. */
   const zeitraum = n.art === 'medien' ? quartalVon(stichtag) : n.art === 'sprinkler' ? monatVon(stichtag) : zrVon(taktVon(n), stichtag);
+  /* Ab hier durchgehend kAus statt offen (v1.230): nach den await-Stellen
+     soll sicher die Kontrolle geleert werden, die ausgegeben wurde. */
   let histOk = true;
-  try{ await Historie.put(rundeFuerHistorie(offen, d0, zeitraum, name, html)); }
+  try{ await Historie.put(rundeFuerHistorie(kAus, d0, zeitraum, name, html)); }
   catch(e){ histOk = false; }
   if(n.art === 'medien') histMedLaden();
   /* Vor dem Leeren die Zählerstände sichern: aus ihnen entsteht im nächsten
-     Quartal der Verbrauch. */
+     Quartal der Verbrauch. Nur echte Zahlen (v1.230): ein Tippfehler wie
+     „abc“ überschrieb sonst den Stand des Vorquartals. */
   if(n.art === 'medien'){
     stellen().forEach(z => {
       const v = String(d0.stand[z.key] ?? '').trim();
-      if(v) MED_ALT[z.key] = {stand:v, datum:d0.datum};
+      if(v && zahl(v) != null) MED_ALT[z.key] = {stand:v, datum:d0.datum};
     });
     saveAlt();
   }
-  EXP[offen] = zeitraum;
+  EXP[kAus] = zeitraum;
   saveExp();
-  buchSchreiben(offen, d0, EXP[offen]);
-  maengelUebernehmen(offen, d0, EXP[offen]);
+  buchSchreiben(kAus, d0, EXP[kAus]);
+  maengelUebernehmen(kAus, d0, EXP[kAus]);
   /* Nach der Ausgabe steht der Nachweis wieder leer bereit – die nächste Runde
      beginnt von vorn. */
-  delete DAT[offen];
+  delete DAT[kAus];
   if(n.art === 'sprinkler') sprWocheMerken(d0);
   saveDat();
   /* Zurück, wo die Kontrolle begann (v1.190): kam man über Anlagen › Typ,
@@ -21353,7 +21591,11 @@ async function ausgebenLauf(){
      Fenster nicht nahtlos aus „Wurde das Blatt verschickt?“ wird (v1.228). */
   if(n.art !== 'sprinkler'){
     const b = BUCH.slice().reverse().find(x => x.k === kAus && x.zeitraum === zeitraum);
-    setTimeout(() => taetFragen({key:'nw:' + kAus, name:n.label, zr:zeitraum, gemessen:b ? +b.minuten || 0 : 0}), 900);
+    /* Nur, wenn man noch dort ist und kein Fenster offen ist (v1.230): wer
+       gleich die nächste Kontrolle begann, bekam die Frage darübergelegt. */
+    const ziel = current;
+    setTimeout(() => { if(current === ziel && $('#dlg').hidden)
+      taetFragen({key:'nw:' + kAus, name:n.label, zr:zeitraum, gemessen:b ? +b.minuten || 0 : 0}); }, 900);
   }
 }
 
