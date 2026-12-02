@@ -10,6 +10,37 @@
   wöchentlich und monatlich) und hat deshalb eine eigene Ansicht.
 
   ÄNDERUNGEN
+  v1.231 02.12.2026 Große Prüfung, Stufe 2: Abläufe, Wege und Worte. Zurück aus
+                    einer neuen Aufgabe oder einem neuen Termin mit Titel fragt
+                    „verwerfen?“ statt still zu verwerfen. „Nächste Kontrolle
+                    vorab beginnen“ zählt zum nächsten Zeitraum (kein zweites
+                    Blatt für denselben Monat mehr, ein neuer Mangeltext geht
+                    nicht verloren). Der Sprinkler lässt sich erst in der
+                    letzten Woche des Monats ausgeben – vorher fehlten dem Blatt
+                    Wochengänge, und der Rest des Monats wurde zu einem zweiten,
+                    überfälligen Blatt. Abschließen nennt Mängel ohne
+                    Beschreibung (antippen zum Nachtragen) und schon offene.
+                    Steht nach „Mangel → In Ordnung“ noch ein Text da, bleibt
+                    die Karte offen. Kein Prüfdatum und kein „Erledigt am“ in
+                    der Zukunft; ein geleertes Datumsfeld zeigt wieder, was
+                    gilt. Am Wochenende und nach Feierabend kein „Bis heute wird
+                    es knapp“ und kein „Zeit übrig?“; eine Sonntagsfrist heißt
+                    am Samstag „fällig war Fr …“ statt „überfällig“. Der
+                    Abholtag-Auslöser zählt Arbeitstage (bei Abholung am Montag
+                    kommt der Vorschlag am Freitag). Ein Kontrollgang in einer
+                    Urlaubswoche wird nicht eingeplant. Seitentitel eindeutig:
+                    „Einstellungen“ und „Objekte“ statt viermal der Typname,
+                    „Abwesenheiten“, wenn man über den Kalender kommt; leere
+                    Abwesenheiten bleiben nicht liegen. Die Suche findet
+                    Anlagentypen und „Einstellungen“, kurze Kürzel wie „RWA“
+                    nur am Wortanfang, und die leere Suche sagt, was sie findet.
+                    Die leere Heute-Seite hat „+ Neuer Anlagentyp“. Das Fenster
+                    „Weiter“ zeigt die Notiz des Schritts. Fenster schließen
+                    mit Escape, Meldungen werden vorgelesen, die Zustandsknöpfe
+                    nennen ihr Objekt. Die Kontrolle reagiert schneller (das
+                    Unterschriftsfeld wird dort nicht mehr bei jedem Tipp
+                    vermessen). Texte: „Kontrollgang“ statt „Wochengang“,
+                    „Kontrolle“ statt „Runde“, Griff ≡ statt Pfeile.
   v1.230 02.12.2026 Große Prüfung, Stufe 1: Fehler, die Daten oder Fristen
                     verfälschen. Fristen in Monaten (Fremdprüfungen, Akkus)
                     liefen am Monatsende in den Folgemonat (31.08. + 6 Monate
@@ -4280,7 +4311,7 @@ html.dunkel{--leuchten:#4d4113}
 
       <div id="blockPlaene" hidden>
         <div class="infozeile"><span class="muted small"></span><button type="button" class="info" aria-label="Erklärung" aria-expanded="false" aria-controls="infPlaene"><span>i</span></button></div>
-        <p class="muted small infotext" id="infPlaene" hidden style="margin:-2px 0 12px">Bild oder PDF; eine mehrseitige PDF ergibt einen Plan je Seite, zum Umwandeln ist einmal Netz nötig. Die Reihenfolge folgt der Etage im Namen, mit den Pfeilen legst du sie selbst fest. „Ausrichten“: auf jedem Plan dieselben zwei Stellen antippen, etwa zwei Ecken des Treppenhauses – dann sitzen Aufzugsmarken auf allen Etagen richtig, und am Regler wird zwischen den Plänen überblendet. Die Pläne reisen mit der Sicherung.</p>
+        <p class="muted small infotext" id="infPlaene" hidden style="margin:-2px 0 12px">Bild oder PDF; eine mehrseitige PDF ergibt einen Plan je Seite, zum Umwandeln ist einmal Netz nötig. Die Reihenfolge folgt der Etage im Namen, am Griff ≡ ziehst du sie in deine Reihenfolge. „Ausrichten“: auf jedem Plan dieselben zwei Stellen antippen, etwa zwei Ecken des Treppenhauses – dann sitzen Aufzugsmarken auf allen Etagen richtig, und am Regler wird zwischen den Plänen überblendet. Die Pläne reisen mit der Sicherung.</p>
         <button class="btn ghost klein" id="btnPlanNeu" style="margin:0 0 10px">+ Neuer Grundriss</button>
         <div id="planListe"><p class="muted small">wird geladen …</p></div>
         <input type="file" id="planFile" accept="image/*,application/pdf,.pdf" hidden>
@@ -4348,7 +4379,7 @@ html.dunkel{--leuchten:#4d4113}
     </div>
   </div>
 </div>
-<div id="toast"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 <div id="planMenue" role="menu" hidden>
   <button type="button" role="menuitem" data-m="objekte">Objekte einblenden …</button>
   <button type="button" role="menuitem" data-m="ausgeben">Grundriss ausgeben …</button>
@@ -4356,7 +4387,7 @@ html.dunkel{--leuchten:#4d4113}
 <!-- Eigenes Rückfragefenster: window.confirm wird in manchen Umgebungen
      unterdrückt und gilt dann als abgelehnt – dann passierte scheinbar nichts. -->
 <div id="dlg" hidden>
-  <div class="dlgbox">
+  <div class="dlgbox" role="dialog" aria-modal="true" aria-labelledby="dlgTitel">
     <div class="dlgtitel" id="dlgTitel"></div>
     <div class="dlgtext" id="dlgText"></div>
     <div id="dlgListe" hidden></div>
@@ -4369,7 +4400,7 @@ html.dunkel{--leuchten:#4d4113}
 
 <script>
 'use strict';
-const VERSION = 'v1.230';
+const VERSION = 'v1.231';
 const BUILD   = VERSION + ' · 02.12.2026';
 /* Zahnrad wie im E-Assistenten: auf der Startseite trägt die Schaltfläche links
    das Symbol und führt in die Einstellungen, sonst den Pfeil zurück. */
@@ -5318,8 +5349,19 @@ function alleDaten(k){
 /* Maßgeblich ist der BEGINN der Runde: wird sie überzogen und erst am 2. des
    Folgemonats abgeschlossen, bleibt sie die Runde des Vormonats. Das späteste
    Datum würde sie fälschlich in den neuen Monat schieben. */
+/* Beginn der laufenden Runde. Fällt er in einen schon ausgegebenen Zeitraum –
+   „Nächste Kontrolle vorab beginnen“ –, gehört die Runde zum nächsten (v1.231,
+   Prüfteam KO-1: sonst entstand ein zweites Blatt für denselben Monat, und im
+   nächsten war die Kontrolle trotzdem fällig). Sprinkler und Zähler rechnen
+   weiter für sich. */
+function rundenBeginn(k){
+  const t = alleDaten(k).sort().shift() || '', n = NW(k);
+  if(!t || !n || n.art) return t;
+  const takt = taktVon(n), z = expZr(k, takt);
+  return z && zrVon(takt, t) <= z ? tagPlus(isoTag(zeitraumEnde(z)), 1) : t;
+}
 function monatText(k){
-  const t = alleDaten(k).sort().shift();
+  const t = rundenBeginn(k);
   /* Eigene Typen mit anderem Abstand (v1.148): „KW 41 2026“, „2. Halbjahr 2026“, „2026“. */
   const n = NW(k);
   if(n && n.art !== 'sprinkler' && taktVon(n) !== 'monat') return zeitraumVoll(zrVon(taktVon(n), t || heute()));
@@ -5503,7 +5545,7 @@ function begonnen(n){
 const jetztZeitraum = q => zrVon(q === true ? 'quartal' : typeof q === 'string' ? q : 'monat', heute());
 function rundeVon(n){
   const takt = taktVon(n);
-  const t = begonnen(n) ? alleDaten(n.k).sort().shift() : '';
+  const t = begonnen(n) ? rundenBeginn(n.k) : '';
   return t ? zrVon(takt, t) : jetztZeitraum(takt);
 }
 /* Überfällig ist eine angefangene Runde, deren Zeitraum vorbei ist. Eine nie
@@ -5587,7 +5629,7 @@ function sprinklerMonat(n, jetzt = new Date(), wocheOffen = false){
   if(!ueber && !altUnvoll && (!letzteWoche || wocheOffen)) return Object.assign(basis, {abgeschlossen:true, letzteWoche});
   return Object.assign(basis, {offen:true, abgeschlossen:true, ziel:'',
     ring: ueber ? 'rot' : 'gelb',
-    text: altUnvoll ? 'Monat: Kontrollgang unvollständig'
+    text: altUnvoll ? 'Woche: früherer Kontrollgang unvollständig'
         : sprinklerVoll(d) ? 'bereit zur Ausgabe' : 'Monat: noch nicht vollständig'});
 }
 function ring(n, takt){
@@ -5615,7 +5657,7 @@ function ring(n, takt){
   /* Eigene Kontrollen und die Vorlagen: nach ihrem Abstand (v1.148). */
   if(n.art !== 'medien'){
     const t = taktVon(n);
-    if(expZr(n.k, t) === jetztZeitraum(t)) return 'gruen';
+    if(expZr(n.k, t) >= jetztZeitraum(t)) return 'gruen';   // >= : auch vorab ausgegeben (v1.231)
     if(begonnen(n)) return rundeUeberfaellig(n) ? 'rot' : 'gelb';
     return restZr(t, jetzt) <= TAKT_ROT[t] ? 'rot' : '';
   }
@@ -5680,6 +5722,7 @@ function go(name, push = true){
   if(current === 'plan' && name !== 'plan' && name !== 'blatt') planVorratFrei();
   if(current === 'plan' && name !== 'plan') planWaehlen = false;
   if(current === 'termin' && name !== 'termin') terminVerlassen();
+  if(current === 'setsub' && setSeite.art === 'abwesend') abwAufraeumen();   // (v1.231)
   if(push && current !== name){ lagen[current + '#' + stack.length] = bildY(); stack.push(current); }
   if(current !== name && !['plan', 'blatt', 'verlauf'].includes(name)) reihenModus = false;
   /* Von einer Einstellungs-Unterseite auf die nächste bleibt die Ansicht
@@ -5836,6 +5879,17 @@ function zurueck(){
       () => { AS = null; zurueck.sicher = true; zurueck(); zurueck.sicher = false; });
     return;
   }
+  /* Ebenso eine neue Aufgabe oder einen neuen Termin mit eingetipptem Titel
+     (v1.231, Prüfteam NV-1): Zurück verwarf ihn bis dahin still. */
+  const entwurf = !zurueck.sicher && (
+      current === 'aufgabe' && aufgAktiv && aufgAktiv.entwurf && $('#aufgTitel') && $('#aufgTitel').value.trim() ? 'Aufgabe'
+    : current === 'termin' && terminAktiv && terminAktiv.entwurf && $('#tmTitel') && $('#tmTitel').value.trim() ? 'Termin' : '');
+  if(entwurf){
+    frage(`${entwurf} verwerfen?`, `${entwurf === 'Aufgabe' ? 'Die neue Aufgabe ist' : 'Der neue Termin ist'} noch nicht angelegt; das Eingetippte geht verloren.`, 'Verwerfen',
+      () => { zurueck.sicher = true; zurueck(); zurueck.sicher = false; });
+    $('#dlgNein').textContent = 'Weiter bearbeiten';
+    return;
+  }
   const p = stack.pop();
   if(p){ zurueckLage = lagen[p + '#' + stack.length]; delete lagen[p + '#' + stack.length]; wechselArt = 'zurueck'; }   // (v1.226)
   /* Führt der Weg auf eine Unterseite der Einstellungen zurück, muss auch deren
@@ -5896,7 +5950,7 @@ $('#btnNeu').onclick = () => wahlFenster('Neu', [
     {text:'Aufgabe', tu:() => aufgabeNeu()}, {text:'Termin', tu:terminNeu}, {text:'Ablauf', tu:() => assistentStart()},
     /* Gleich eine neue Abwesenheit (v1.194) – bis dahin landete man oben auf
        der Seite „Arbeitszeit“ und musste sie dort erst suchen. */
-    {text:'Abwesenheit', tu:() => { setOeffnen('abwesend'); const b = $('#abwNeu'); if(b){ b.click(); abwInsBild(); } }},
+    {text:'Abwesenheit', tu:() => { setOeffnen('abwesend', 'abw'); const b = $('#abwNeu'); if(b){ b.click(); abwInsBild(); } }},
     {text:'Störung', tu:stoerungNeu}],
   e => e.tu(), {unten:true});
 /* Dunkle Darstellung (v1.112): die App folgt dem Gerät, auch wenn es
@@ -6007,7 +6061,9 @@ function weichMerken(box, sel, schl){
       const a = dy == null || Math.abs(dy) > h * .8
         ? bewegen(el, [{opacity:0}, {opacity:1}], 160, 'ease-out')
         : bewegen(el, [{transform:`translateY(${dy}px)`}, {transform:'none'}], DAUER.mittel);
-      if(a) weichLaeuft.push(a);
+      /* Beendete gehen aus der Liste (v1.231, BW-6) – sonst lief jeder spätere
+         Tipp durch die Umleitung, obwohl sich nichts mehr bewegte. */
+      if(a){ weichLaeuft.push(a); a.addEventListener('finish', () => { weichLaeuft = weichLaeuft.filter(x => x !== a); }); }
     });
   };
 }
@@ -6189,6 +6245,13 @@ function frage(titel, text, jaText, aufJa){
   $('#dlgJa').onclick   = () => { zu(); aufJa(); };
   $('#dlgNein').onclick = zu;
 }
+/* Escape schließt ein Fenster wie „Abbrechen“ (v1.231, Prüfteam DR-10;
+   iPad mit Tastatur). */
+document.addEventListener('keydown', e => {
+  if(e.key !== 'Escape' || $('#dlg').hidden) return;
+  const nein = $('#dlgNein'), ab = $('#dlgListe [data-ab]');
+  if(!$('#dlgKnoepfe').hidden && !nein.hidden) nein.click(); else if(ab) ab.click(); else $('#dlg').hidden = true;
+});
 /* Nur ein Hinweis, nichts zu entscheiden: ein Knopf. */
 function hinweis(titel, text){
   frage(titel, text, 'OK', () => {});
@@ -6423,7 +6486,7 @@ function ziehLanden(box, sel, losTop, zielTop, alt){
   const dy = losTop - karte.getBoundingClientRect().top;
   if(Math.abs(dy) < 1) return;
   const a = bewegen(karte, [{transform:`translateY(${dy}px)`}, {transform:'none'}], 150, 'ease-out');
-  if(a) weichLaeuft.push(a);
+  if(a){ weichLaeuft.push(a); a.addEventListener('finish', () => { weichLaeuft = weichLaeuft.filter(x => x !== a); }); }
 }
 /* Ein Eintrag wandert von i nach j, Schritt für Schritt über tausch(a, b) –
    so ziehen Daten, die je Platz hängen (Sprinkler-Werte), richtig mit. */
@@ -6590,8 +6653,9 @@ function homeStand(n){
       const zs   = zeilenJetzt(n.k);
       const alle = zs.length;
       const off  = zs.filter(z => !z.status).length;
-      if(off === 0)        stand = ' · vollständig';
-      else if(off < alle)  stand = ` · ${alle - off} von ${alle} erfasst`;
+      /* Dieselben Worte wie auf Heute (v1.231, KO-15). */
+      if(off === 0)        stand = ' · alles erfasst, abschließen';
+      else if(off < alle)  stand = ` · ${off} von ${alle} offen`;
     }
     return stand;
 }
@@ -6800,6 +6864,12 @@ let fristenUmgestellt = false;
 function fristenUmstellen(){
   if(fristenUmgestellt) return;
   fristenUmgestellt = true;
+  /* Alte Wiederholungen ohne Ankertag bekommen ihn aus der Frist (v1.231,
+     AU-13): sonst rutschte „jeden Monat am 31.“ nach dem Februar auf den 28. */
+  let anker = false;
+  AUFG.forEach(a => { if(a.wdh && !a.erledigt && a.frist && a.wdh.einheit !== 'woche' && !a.wdh.anker){
+    a.wdh.anker = alsDatum(a.frist).getDate(); anker = true; } });
+  if(anker) Store.set('nwAufg', AUFG);
   /* Nur einmal je Gerät (v1.230): lief bis dahin bei jedem Start und setzte ein
      von Hand gewähltes Datum, das zufällig dem alten Vorschlag glich, zurück. */
   if(Store.get('nwFristUm', false)) return;
@@ -6876,7 +6946,7 @@ function aufgaben(){
     const quartal = n.art === 'medien', takt = taktVon(n);
     if(!hatEintraege(n, takt)) return;
     /* Erledigt heißt wie beim grünen Ring: der laufende Zeitraum ist ausgegeben. */
-    if(expZr(n.k, takt) === jetztZeitraum(takt)) return;
+    if(expZr(n.k, takt) >= jetztZeitraum(takt)) return;      // (v1.231) auch vorab ausgegeben
     const runde = rundeVon(n), los = begonnen(n);
     const ueber = runde < jetztZeitraum(takt);
     let stand;
@@ -7047,6 +7117,10 @@ function fristText0(a){
     return `Zeitraum bis ${ttmm(a.faellig)}${jahrVon(a.faellig)} · ${a.tage} Tage`;
   }
   if(a.tage < -60) return `fällig seit ${monatKurz(`${a.faellig.getFullYear()}-${String(a.faellig.getMonth() + 1).padStart(2, '0')}`)}`;
+  /* Vorgezogen auf den Arbeitstag davor, die Frist selbst kommt aber noch
+     (Sonntagsfrist am Samstag): nicht „überfällig“ (v1.231, Prüfteam AU-5). */
+  if(a.tage < 0 && a.original && a.original >= tagAnfang(new Date()))
+    return `fällig war ${WOCHENTAG[a.faellig.getDay()]} ${ttmm(a.faellig)} (Frist ${WOCHENTAG[a.original.getDay()]} ${ttmm(a.original)})`;
   if(a.tage < 0)   return `${-a.tage} ${a.tage === -1 ? 'Tag' : 'Tage'} überfällig`;
   if(a.tage === 0) return 'fällig heute';
   if(a.tage === 1) return 'fällig morgen';
@@ -7248,7 +7322,10 @@ function renderHome(){
   }).join('');
   if(!liste.length && !term.length) inhalt += gibt
     ? `<p class="muted small">Nichts offen. Was später fällig wird, steht unter „Anlagen“.</p>`
-    : `<p class="muted small">Noch nichts eingetragen. Unter Mehr › Einstellungen fügst du mit „Neuer Anlagentyp“ hinzu, was im Haus geprüft wird.</p>`;
+    /* Mit einem Tipp los (v1.231, Prüfteam NV-7): bis dahin nur ein Umweg
+       über Mehr › Einstellungen in Worten. */
+    : `<p class="muted small">Noch nichts eingetragen. Lege an, was im Haus kontrolliert und geprüft wird.</p>
+       <button class="btn primary" id="homeTypNeu">+ Neuer Anlagentyp</button>`;
   /* Neues über das + oben rechts, alles Übrige unter Mehr (v1.184). */
   /* Firma im Haus (v1.220): nach dem Ende fragen, wie lange sie da war. */
   const firmaZeilen = firmaOffen().map(({t, iso}) => kopfZeile('kopfHinweis', `data-firma="${esc(t.id + '|' + iso)}"`,
@@ -7257,6 +7334,7 @@ function renderHome(){
     + vorschlaegeKarte(hinweise, gelegenheiten(liste), liste) + inhalt
     + matStartHtml();
   homeWeichEnde($('#homeListe'), weich);
+  if($('#homeTypNeu')) $('#homeTypNeu').onclick = typWahl;   // (v1.231)
   knoepfeVerdrahten($('#homeListe'));
   matStartVerdrahten();
   const sich = $('#homeListe [data-sichern]');
@@ -7397,7 +7475,7 @@ function rundgangTeile(){
       teile.push({k, n, objekte:rgEigene(k).map(o => Object.assign(o,
         {offen:!d || String((d.stand || {})[o.id] ?? '').trim() === '' || unbestaetigt(d, o.id)}))});
     }else{
-      if(expZr(k, taktVon(n)) === jetztZeitraum(taktVon(n))) return;
+      if(expZr(k, taktVon(n)) >= jetztZeitraum(taktVon(n))) return;
       teile.push({k, n, objekte:rgEigene(k).map(o => Object.assign(o,
         {offen:!(d && d.zeilen && d.zeilen[o.id] && d.zeilen[o.id].status)}))});
     }
@@ -7556,7 +7634,7 @@ function renderRundgang(){
         ${pfeile(w, !istOben)}
       </div>
       <div class="seg">${n.status.map(st =>
-        `<button type="button" data-status="${esc(st)}" aria-pressed="${z.status === st}">${esc(st)}</button>`).join('')}</div>
+        `<button type="button" data-status="${esc(st)}" aria-pressed="${z.status === st}" aria-label="${esc(st + ': ' + o.id)}">${esc(st)}</button>`).join('')}</div>
       ${z.status ? `<button type="button" class="linkKnopf" data-status="${esc(z.status)}">Zustand zurücksetzen</button>` : ''}
       <input class="bem" data-feld="bem" placeholder="${istMangel(n, z.status) ? 'Was ist defekt?' : 'Bemerkung'}" value="${esc(z.bem)}">
       ${vorschlagHtml(n, z.bem)}
@@ -7952,7 +8030,7 @@ function ablaufStarten(a, neuZeichnen){
   /* Drei Wege (v1.181, Jean): bestehender Ablauf, neuer Ablauf, Abbrechen –
      die Liste der bestehenden kommt erst im zweiten Fenster. */
   const vorhanden = () => plaeneListe().filter(p => (p.stufen || []).length);
-  const waehlen = () => ablaufWahlListe(vorhanden, p => { zuweisen(p); neuZeichnen(); }, () => ablaufStarten(a, neuZeichnen));
+  const waehlen = () => ablaufWahlListe(vorhanden, p => { zuweisen(p); neuZeichnen(); toast(`Ablauf „${p.name || 'Ablauf'}“ festgelegt`); }, () => ablaufStarten(a, neuZeichnen));   // Meldung (v1.231, AU-12)
   wahlFenster('Ablauf festlegen', (vorhanden().length ? [{text:'Bestehenden Ablauf wählen', best:true}] : [])
     .concat([{text:'Neuen Ablauf anlegen', neu:true}]),
     w => w.neu ? neu() : waehlen());
@@ -8028,7 +8106,7 @@ function zielFelderLesen(box, j, fest, basis){
 function ergebnisseVerdrahten(a, fest, erledigen){
   const p = a.plan ? planVon(a.plan) : null, s = stufeDerAufgabe(a);
   if(!p || !s || !$('.ergebnisse')) return;
-  const basis = () => ($('#erlDatum') && $('#erlDatum').value) || heute();
+  const basis = () => [($('#erlDatum') && $('#erlDatum').value) || heute(), heute()].sort()[0];
   const zeigen = () => $$('[data-zd]').forEach(el => {
     const [j, i] = el.dataset.zd.split(':').map(Number), z = s.ergebnisse[j].ziele[i];
     const tag = iso => { const d = datumKurz(iso); return /^\d/.test(d) ? `${WOCHENTAG[alsDatum(iso).getDay()]} ${ttmm(alsDatum(iso))}` : d; };
@@ -8172,11 +8250,14 @@ function sofortFenster(n, danach, rueck){
   /* Unten Abbrechen und Speichern (v1.165, Jean): Speichern erledigt mit dem
      gewählten Ergebnis und den eingetragenen Tagen, Abbrechen nimmt nichts
      an und führt zurück, wo man herkam. */
-  frage('Weiter: ' + (s.titel || 'Schritt'), n.anlage ? anlageName(n) : '', 'Speichern', () => {});
+  /* Die Notiz des Schritts gehört dazu (v1.231, AU-11) – sonst sah man sie
+     erst auf der Aufgabe. */
+  const kopf = [n.anlage ? anlageName(n) : '', s.notiz ? String(s.notiz).trim() : ''].filter(Boolean).join('\n');
+  frage('Weiter: ' + (s.titel || 'Schritt'), kopf, 'Speichern', () => {});
   /* „Abbrechen“ hieße: nichts geschieht. Der Knopf nimmt aber auch das
      Erledigen davor zurück – so heißt er seit v1.183 auch. */
   $('#dlgNein').textContent = 'Zurücknehmen';
-  if(!n.anlage) $('#dlgText').hidden = true;
+  if(!kopf) $('#dlgText').hidden = true;
   const box = $('#dlgListe');
   box.hidden = false;
   const er = s.ergebnisse || [];
@@ -9299,7 +9380,7 @@ function renderAufgabe(){
       ${a.text ? `<p class="aufgText">${esc(a.text)}</p>` : `<p class="muted small" style="margin:6px 0 0">Keine Bemerkung eingetragen.</p>`}
       <p class="muted small" style="margin:8px 0 0">Festgestellt am ${esc(dText(a.festgestellt))}</p>
       ${(a.erneut || []).map(e => `<p class="muted small" style="margin:4px 0 0">Erneut festgestellt am ${
-        esc(dText(e.datum))} (Runde ${esc(zeitraumText(e.zeitraum))})${e.text && e.text !== a.text ? ': ' + esc(e.text) : ''}</p>`).join('')}`;
+        esc(dText(e.datum))} (Kontrolle ${esc(zeitraumText(e.zeitraum))})${e.text && e.text !== a.text ? ': ' + esc(e.text) : ''}</p>`).join('')}`;
   }else{
     const anlagen = bezugsAnlagen(a.k);
     kopf = `<label class="field"><span>Titel</span>
@@ -9367,7 +9448,7 @@ function renderAufgabe(){
            <button class="btn ghost klein" id="aufgWieder" style="margin-top:10px">Wieder öffnen</button></div>`
       /* Erledigen (v1.161): Tag und Knöpfe, Vermerk und Dauer zugeklappt. */
       : `<div class="card erlKarte">
-           <div class="row erlAm"><span class="muted">Erledigt am</span><input type="date" id="erlDatum" class="schmal" value="${heute()}" aria-label="Erledigt am"></div>
+           <div class="row erlAm"><span class="muted">Erledigt am</span><input type="date" id="erlDatum" class="schmal" value="${heute()}" max="${heute()}" aria-label="Erledigt am"></div>
            ${ergebnisseHtml(a) || '<button class="btn primary" id="erlSetzen" style="margin-top:10px">Als erledigt vermerken</button>'}
            <details class="erlMehr"><summary>+ Vermerk oder Dauer</summary>
              <input id="erlVermerk" placeholder="Vermerk, z.B. Firma" style="margin-top:8px">
@@ -9486,11 +9567,14 @@ function renderAufgabe(){
      Wahl (v1.103 half deshalb nicht). Die Kopfkarte zieht beim Zuklappen der
      Angaben nach, wie auf der Termin-Seite gibt es sonst nichts neu. Eine
      kurze Meldung sagt, dass der Tag übernommen ist. */
-  const datumBinden = (feld, uebernehmen, meldung) => {
+  const datumBinden = (feld, uebernehmen, meldung, gilt) => {
     if(!feld) return;
     let gemeldet = feld.value;
-    feld.oninput = feld.onchange = () => {
-      if(!feld.value || !uebernehmen(feld.value)) return;
+    feld.oninput = feld.onchange = e => {
+      /* Geleert (iOS: „Löschen“ in der Datumswahl) zeigt das Feld wieder, was
+         gilt (v1.231, AU-9) – bis dahin stand es leer, gespeichert blieb das alte. */
+      if(!feld.value){ if(e && e.type === 'change' && gilt) feld.value = gilt(); return; }
+      if(!uebernehmen(feld.value)) return;
       if(!neu && feld.value !== gemeldet){ gemeldet = feld.value; toast(meldung(feld.value)); }
     };
   };
@@ -9505,7 +9589,7 @@ function renderAufgabe(){
       if(a.wdh) a.wdh.ankerVon = alsDatum(a.von).getDate();
     }
     sichern(); return true;
-  }, v => (zr ? 'Ende ' : 'Fällig am ') + dText(v) + ' gespeichert');
+  }, v => (zr ? 'Ende ' : 'Fällig am ') + dText(v) + ' gespeichert', () => a.frist || '');
   const gpFeld = $('#aufgGeplant');
   datumBinden(gpFeld, v => {
     if(v === a.geplant) return false;
@@ -9513,7 +9597,7 @@ function renderAufgabe(){
     /* „Entfernen“ steht rechts daneben – das verschiebt nichts darüber. */
     $('#aufgGeplantWeg').hidden = false;
     a.geplant = v; sichern(); return true;
-  }, v => 'Eingeplant für ' + planTagWort(alsDatum(v)));
+  }, v => 'Eingeplant für ' + planTagWort(alsDatum(v)), () => a.geplant || '');
   if($('#aufgGeplantWeg')) $('#aufgGeplantWeg').onclick = () => { delete a.geplant; sichern(); renderAufgabe(); };
   datumBinden($('#aufgVon'), v => {
     if(v === a.von) return false;
@@ -9524,7 +9608,7 @@ function renderAufgabe(){
       if(a.wdh) a.wdh.anker = alsDatum(a.frist).getDate();
     }
     sichern(); return true;
-  }, v => 'Beginn ' + dText(v) + ' gespeichert');
+  }, v => 'Beginn ' + dText(v) + ' gespeichert', () => a.von || '');
   /* Umschalten: der Termin wird zu „von“, „bis“ einen Monat später; zurück gilt
      „bis“ als Termin. Beim Zeitraum zählt die Wiederholung immer ab dem alten
      Termin – ab der Erledigung wanderte der Zeitraum mit jeder Erledigung. */
@@ -9631,7 +9715,7 @@ function renderAufgabe(){
   const erledigenMit = j => {
     const vorher = JSON.parse(JSON.stringify(a));   // für Abbrechen im Fenster „Weiter“ (v1.165)
     const vorIds = new Set(AUFG.map(x => x.id));
-    a.erledigt = $('#erlDatum').value || heute();
+    a.erledigt = [$('#erlDatum').value || heute(), heute()].sort()[0];   // nicht in der Zukunft (v1.231, AU-10)
     a.vermerk = $('#erlVermerk').value.trim();
     delete a.geplant;
     if(erlDauer) a.dauer = erlDauer;
@@ -11310,9 +11394,12 @@ function sprinklerVorschau(bis){
     for(let i = 1; i < 60; i++){
       const mo = new Date(w0.getFullYear(), w0.getMonth(), w0.getDate() + 7 * i);
       const fr = new Date(mo.getFullYear(), mo.getMonth(), mo.getDate() + 4);
-      const tag = wirksamerTag(fr, mo).tag || fr;
-      if(tag > bis) break;
-      posten('woch', tag, tag, `Wochengang KW ${kalenderwoche(mo)}`);
+      const w = wirksamerTag(fr, mo).tag;
+      if((w || fr) > bis) break;
+      /* Ganz abwesend: Heute sagt „Vertretung klären“; geplant und
+         mitgezählt wird der Gang dann nicht (v1.231, Prüfteam AU-7). */
+      if(!w) continue;
+      posten('woch', w, w, `Kontrollgang KW ${kalenderwoche(mo)}`);
     }
   }
   if(hatEintraege(n, 'monat')){
@@ -11359,6 +11446,7 @@ function eintragMinuten(a){
    Arbeitszeit. Vor Arbeitsbeginn der ganze Tag. */
 function heuteRest(){
   const e = wetterEinst(), j = new Date(), nun = j.getHours() * 60 + j.getMinutes();
+  if(freiGrund(tagAnfang(j))) return 0;      // Wochenende, Feiertag, Urlaub: keine Zeit „übrig“ (v1.231, AU-5)
   if(nun <= e.vormVon * 60) return arbeitsMin();
   return Math.max(0, Math.floor(Math.min(arbeitsMin(), e.nachmBis * 60 - nun) / 15) * 15);
 }
@@ -11387,8 +11475,16 @@ function planPruefen(liste){
      mindestens bis Monatsende. */
   const spaet = liste.reduce((m, a) => a.faellig && a.faellig > m ? a.faellig : m, new Date(h0.getFullYear(), h0.getMonth() + 1, 0));
   liste = liste.concat(sprinklerVorschau(spaet));
+  /* Frühestens bis zum nächsten Arbeitstag mit Zeit (v1.231, Prüfteam AU-5):
+     am Wochenende oder nach Feierabend hieß es sonst immer „Bis heute wird es
+     knapp · 0:00 h frei“, sobald etwas überfällig war. */
+  let ab = h0;
+  if(freiGrund(ab) || heuteRest() <= 0){
+    ab = new Date(h0.getFullYear(), h0.getMonth(), h0.getDate() + 1);
+    for(let i = 0; i < 21 && freiGrund(ab); i++) ab = new Date(ab.getFullYear(), ab.getMonth(), ab.getDate() + 1);
+  }
   const posten = liste.map(a => ({a, m:eintragMinuten(a)})).filter(x => x.m && x.m.min > 0)
-    .map(x => Object.assign(x, {bis: x.a.faellig && x.a.faellig > h0 ? x.a.faellig : h0}))
+    .map(x => Object.assign(x, {bis: x.a.faellig && x.a.faellig > ab ? x.a.faellig : ab}))
     .sort((p, q) => p.bis - q.bis);
   let noetig = 0;
   for(let i = 0; i < posten.length; i++){
@@ -11592,7 +11688,8 @@ function vorschlaegeKarte(hinweise, gel, liste){
           <button class="btn ghost klein" data-gnein="${esc(a.aufg + '|' + g.tg.iso)}">Nicht jetzt</button></div></div>`;
     }));
   let vorz = '';
-  if(vz.kand.length){
+  /* An freien Tagen nichts „übrig“ (v1.231, AU-5). */
+  if(vz.kand.length && !freiGrund(tagAnfang(new Date()))){
     vorz = `<button type="button" class="hzeile vorzZeile" data-vorz="1" aria-expanded="${vorziehenAuf}"><span class="etext">Zeit übrig?<small>${
       vz.frei >= VORZ_AB ? `heute ${esc(freiText(vz.frei))} – ` : ''}${vorziehenAuf ? 'zuklappen' : 'etwas vorziehen'}</small></span></button>`;
     if(vorziehenAuf){
@@ -11731,7 +11828,7 @@ function renderWochenplan(){
   homeWeichEnde(box, weich);
   knoepfeVerdrahten(box);
   box.querySelector('[data-termine]').onclick = () => go('termine');
-  box.querySelector('[data-abw]').onclick = () => setOeffnen('abwesend');
+  box.querySelector('[data-abw]').onclick = () => { setOeffnen('abwesend', 'abw'); abwAbschnitt(); };
   /* Einplanen per Tipp (v1.188): eine Aufgabe auf einen anderen Tag legen,
      ohne sie erst zu öffnen. */
   box.querySelectorAll('[data-aufg]').forEach(b => b.onclick = () => {
@@ -12282,7 +12379,7 @@ function renderFremd(){
     + '<div id="vorbFremd"></div>' +
     `<div class="eyebrow mitInfo">Die Firma war da ${iFirma.knopf}</div>${iFirma.text}<div class="card">
        <div class="row">
-         <input type="date" id="alleDatum" value="${heute()}" aria-label="Prüfdatum">
+         <input type="date" id="alleDatum" value="${heute()}" max="${heute()}" aria-label="Prüfdatum">
          <button class="btn" id="alleSetzen">Für alle eintragen</button>
        </div>
      </div>`
@@ -12294,7 +12391,7 @@ function renderFremd(){
         return `<div class="pos${klasse}" data-i="${i}">
           ${nameMitVerlauf(esc(a))}${stoerHinweis(offen + '|' + a)}${kenn ? `<div class="muted small" style="margin:-2px 0 6px">${esc(kenn)}</div>` : ''}
           <div class="kopf">
-            <input type="date" data-feld="datum" value="${esc(z.datum || '')}" aria-label="Prüfdatum">
+            <input type="date" data-feld="datum" value="${esc(z.datum || '')}" max="${heute()}" aria-label="Prüfdatum">
             <span class="pfeile"><button type="button" data-ort="1" class="mitWort">${ORT_SVG}<span>Grundriss</span></button></span>
           </div>
           <div class="muted small">${esc(fristText(f))}</div>
@@ -12305,6 +12402,9 @@ function renderFremd(){
   $('#alleSetzen').onclick = () => {
     const tag = $('#alleDatum').value;
     if(!tag){ toast('Kein Datum gewählt'); return; }
+    /* Kein Prüfdatum in der Zukunft, wie beim Akkutausch (v1.231, KO-13): ein
+       Vertipper verschob die nächste Prüfung sonst um Jahre. */
+    if(tag > heute()){ toast('Das Datum liegt in der Zukunft'); $('#alleDatum').value = heute(); return; }
     frage('Für alle eintragen',
       `${t.anlagen.length === 1 ? 'Das Objekt bekommt' : `Alle ${t.anlagen.length} Objekte bekommen`} den ${dText(tag)} als Prüfdatum.\n\n`
       + 'Bereits eingetragene Daten werden dabei ersetzt; das bisherige Datum bleibt im Verlauf.',
@@ -12318,6 +12418,7 @@ function renderFremd(){
     box.querySelector('[data-ort]').onclick = () => verorten(offen + '|' + a, a);
     box.querySelector('[data-verlauf]').onclick = () => verlaufOeffnen(offen, a, a);
     box.querySelector('[data-feld="datum"]').onchange = e => {
+      if(e.target.value > heute()){ toast('Das Datum liegt in der Zukunft'); e.target.value = z.datum || ''; return; }   // (v1.231)
       datumAbloesen('pruefung', offen, a, z, 'datum', 'seit', e.target.value);
       saveDat(); renderNachweis();
     };
@@ -12637,7 +12738,7 @@ function renderNachweis(){
         ${pfeile}
       </div>
       <div class="seg">${n.status.map(s =>
-        `<button type="button" data-status="${esc(s)}" aria-pressed="${z.status === s}">${esc(s)}</button>`).join('')}</div>
+        `<button type="button" data-status="${esc(s)}" aria-pressed="${z.status === s}" aria-label="${esc(s + ': ' + a)}">${esc(s)}</button>`).join('')}</div>
       ${z.status ? `<button type="button" class="linkKnopf" data-status="${esc(z.status)}">Zustand zurücksetzen</button>` : ''}
       <input class="bem" data-feld="bem" placeholder="${istMangel(n, z.status) ? 'Was ist defekt?' : 'Bemerkung'}" value="${esc(z.bem)}">
       ${vorschlagHtml(n, z.bem)}
@@ -12682,8 +12783,11 @@ function renderNachweis(){
          schrumpft sofort. Bei einem Mangel bleibt sie offen, dort will man in
          aller Regel etwas dazuschreiben. Aufklappen geht jederzeit wieder. */
       const mangel = istMangel(n, z.status);
-      if(z.status && mangel) offenKarten.add(a); else offenKarten.delete(a);
-      const wandert = !!n.kompakt && !!z.status && !mangel && !z.n;
+      /* Steht schon ein Text da (etwa nach Mangel → In Ordnung), bleibt die
+         Karte offen, damit man sieht, was aufs Blatt geht (v1.231, KO-10). */
+      const mitText = !!String(z.bem || '').trim();
+      if(z.status && (mangel || mitText)) offenKarten.add(a); else offenKarten.delete(a);
+      const wandert = !!n.kompakt && !!z.status && !mangel && !z.n && !mitText;
       /* Die nächste Karte gleitet an ihren Platz (v1.225) – nicht, wenn
          gleich die Tastatur aufgeht, dort misst feldZeigen. */
       const spielen = weichMerken($('#nwListe'), '.pos', el => el.dataset.i);
@@ -13002,7 +13106,10 @@ function renderSig(){
   $('#sigpad').classList.toggle('aus', !sigAktiv);
   $('#btnSigStart').disabled = sigAktiv;
   $('#btnSigOk').disabled    = !sigAktiv;
-  initPad();
+  /* Nur, wenn das Feld zu sehen ist (v1.231, Prüfteam BW-7): in der Kontrolle
+     ist es verborgen, das Messen erzwang dort bei jedem Tipp ein Layout der
+     ganzen Liste. */
+  if(!$('#sigBlock').hidden) initPad();
 }
 /* Beschreibbar machen heißt: von vorn anfangen. Deshalb wird eine schon
    übernommene Unterschrift dabei verworfen – ein eigener Knopf zum Leeren
@@ -13930,7 +14037,7 @@ function renderAbfall(){
     box.innerHTML = `<p class="muted small" style="margin-top:0">${ABFALL.termine.length
         ? 'Keine kommenden Abholtage – der Kalender ist abgelaufen. Bitte den neuen einlesen.'
         : 'Noch kein Abfallkalender eingerichtet.'}</p>${fuss}
-      <button class="btn primary" id="abfZuEinst" style="margin-top:14px">Abfallkalender einstellen</button>`;
+      <button class="btn primary" id="abfZuEinst" style="margin-top:14px">Abfallkalender einrichten</button>`;
     $('#abfZuEinst').onclick = () => setOeffnen('abfall');
     return;
   }
@@ -13951,7 +14058,7 @@ function renderAbfall(){
       l.map(a => `<span>${abfallPunkt(a)}${esc(a)}</span>`).join('')}</span></div>`;
   });
   html += '</div>';
-  box.innerHTML = html + fuss + `<button class="btn ghost klein" id="abfZuEinst" style="margin-top:10px">Abfallkalender einstellen</button>`
+  box.innerHTML = html + fuss + `<button class="btn ghost klein" id="abfZuEinst" style="margin-top:10px">Abfallkalender einrichten</button>`
     /* Wie beim Wetter der Weg zu den Auslösern (v1.189). */
     + `<button class="btn eintrag" id="abfZuAusl" style="margin-top:14px"><span class="etext">Auslöser dazu<small>Was aus Wetter und Abholterminen von selbst Aufgaben macht</small></span></button>`;
   $('#abfZuEinst').onclick = () => setOeffnen('abfall');
@@ -14945,7 +15052,11 @@ function bedPruefen(b, reihen){
   const nix = {ok:false, text:`${g.name}: keine Daten`, zeit:0};
   if(g.quelle === 'abfall'){
     if(!ABFALL.termine.length) return {ok:false, text:'Kein Abfallkalender eingerichtet', zeit:0};
-    const h = heute(), bis = tagPlus(h, n);
+    /* Gezählt wird in Arbeitstagen (v1.231, Prüfteam AU-6): bei Abholung am
+       Montag kam „Tag vorher“ sonst erst am Sonntag, am Freitag noch nicht. */
+    const h = heute();
+    let bis = h;
+    for(let k = 0, i = 0; k < n && i < 60; i++){ bis = tagPlus(bis, 1); if(!freiGrund(alsDatum(bis))) k++; }
     const t = ABFALL.termine.find(x => x.tag >= h && x.tag <= bis && (!b.abfall || x.art === b.abfall));
     /* ereignis = Tag der Abholung: je Abholung genau ein Vorschlag. */
     return t ? {ok:true, text:`${t.art} ${abfallDatum(t.tag)}${abfallWann(t.tag) ? ` (${abfallWann(t.tag)})` : ''}`,
@@ -15411,9 +15522,13 @@ function setOeffnen(art, k){
      ins Menü springt, wird die verlassene Seite hier selbst gemerkt. */
   if(current === 'setsub'){ setStack.push({seite:setSeite, titel:setTitel}); lagen['setsub#' + stack.length] = bildY(); stack.push('setsub'); wechselArt = 'vor'; }
   setSeite = {art, k:k || ''};
-  setTitel = art === 'nw'     ? NW(k).label
+  /* Eigene Titel statt viermal derselbe Typname (v1.231, Prüfteam NV-3): von
+     der Typseite aus heißen sie „Einstellungen“ und „Objekte“. */
+  setTitel = art === 'nw'     ? (current === 'typseite' ? 'Einstellungen' : NW(k).label)
            : art === 'obj'    ? 'Gebäude und Prüfer'
-           : art === 'abwesend' ? 'Arbeitszeit'
+           /* Über Kalender oder „+“ heißt die Seite, wie der Weg dorthin
+              (v1.231, NV-4); unter Einstellungen weiter „Arbeitszeit“. */
+           : art === 'abwesend' ? (k === 'abw' ? 'Abwesenheiten' : 'Arbeitszeit')
            : art === 'wetter' ? 'Wetter'
            : art === 'adresse' ? 'Adresse'
            : art === 'abfall' ? 'Abfallkalender'
@@ -15422,7 +15537,7 @@ function setOeffnen(art, k){
            : art === 'akkus'  ? 'Akkutypen'
            : art === 'werkmat' ? 'Arbeitsmittel'
            : art === 'typbau' ? (k && NW(k) ? NW(k).label : 'Neuer Typ')
-           : art === 'objekte' ? (NW(k).art === 'sprinkler' ? 'Prüfpunkte' : NW(k).art === 'medien' ? 'Zähler' : NW(k).label)
+           : art === 'objekte' ? (NW(k).art === 'sprinkler' ? 'Prüfpunkte' : NW(k).art === 'medien' ? 'Zähler' : 'Objekte')
            : art === 'tausch' ? 'Zählertausch'
            : art === 'plaene' ? 'Grundrisse'
            : art === 'geraet' ? 'Sicherung'
@@ -15826,6 +15941,18 @@ function setAbwesend(box){
   });
 }
 /* Die neue Abwesenheit oben ins Bild holen (v1.194). */
+/* Zum Abschnitt „Abwesenheiten“ rollen, wenn man über den Kalender kommt. */
+function abwAbschnitt(){
+  const el = $('#abwNeu'); if(el) bildNach(Math.max(0, imBild(el) - 60));
+}
+/* Leere Abwesenheiten beim Verlassen weg (v1.231, Prüfteam NV-2): ein
+   abgebrochenes „+ › Abwesenheit“ hinterließ sonst leere Einträge, die auch
+   in die Sicherung gingen. */
+function abwAufraeumen(){
+  if(!Array.isArray(CFG.abwesend)) return;
+  const l = CFG.abwesend.filter(x => x && (x.von || x.bis || String(x.text || '').trim()));
+  if(l.length !== CFG.abwesend.length){ CFG.abwesend = l; saveCfg(); }
+}
 function abwInsBild(){
   const k = $(`#abwKommend .abw[data-i="${CFG.abwesend.length - 1}"]`);
   if(k) bildNach(Math.max(0, imBild(k) - 70));
@@ -16016,7 +16143,7 @@ function setAnlagen(box, k){
      was der Typ braucht, darunter Grundriss, ↑ ↓ und Löschen. Die Pfeile
      ändern dieselbe Reihenfolge wie „Reihenfolge ändern“ beim Prüfen. */
   const i = info((bestand ? 'Neue Objekte hängen sich hinten an. „Grundriss“ zeigt oder setzt die Stelle im Grundriss, der Griff ≡ ändert die Reihenfolge – daran ziehen.'
-      : 'Neue Objekte hängen sich hinten an. „Grundriss“ zeigt oder setzt die Stelle im Grundriss, die Pfeile ändern die Reihenfolge – dieselbe wie beim Prüfen.')
+      : 'Neue Objekte hängen sich hinten an. „Grundriss“ zeigt oder setzt die Stelle im Grundriss, am Griff ≡ ziehst du sie in die Reihenfolge, die auch beim Prüfen gilt.')
     + (mitEtagen ? ' Unter jedem Objekt wählst du seine Etagen. Die Marke gilt auf allen und wandert beim Verschieben mit. Sind die Etagenpläne unterschiedlich geschnitten, richte sie unter Grundrisse aus.' : ''), 'margin:-4px 0 6px');
   box.innerHTML = `<div class="eyebrow mitInfo" style="margin-top:0">Objekte ${i.knopf}</div>${i.text}
      <div id="setListe"></div>`;
@@ -19474,7 +19601,8 @@ $('#cfgFile').onchange = e => {
     frage('Sicherung einlesen',
       `Die Datei vom ${dText(paket.stand || '')} ersetzt sämtliche Einstellungen und Daten `
       + 'dieses Geräts: Gebäude, Prüfer, Objektlisten, Checklisten, Zähler, laufende '
-      + 'Kontrollen, Stände des Vorquartals, vermerkte Zählerwechsel und die ausgegebenen Blätter.',
+      + 'Kontrollen, Stände des Vorquartals, vermerkte Zählerwechsel und die ausgegebenen Blätter. '
+      + 'Grundrisse aus der Datei kommen dazu; ein vorhandener mit derselben Kennung wird ersetzt, andere bleiben.',   // (v1.231, DR-8)
       'Ersetzen', () => paketUebernehmen(paket));
   };
   leser.readAsText(f);
@@ -20739,7 +20867,7 @@ function renderStoerungen(){
       `<button class="btn eintrag" data-si="${i}"><span class="etext">${esc(o.anlage)}<small>${esc([NW(o.k).label,
         o.jahr ? `${o.jahr} in 12 Monaten` : '', o.jahr >= STOER_GEHAEUFT ? 'gehäuft' : '',
         'zuletzt ' + dText(o.zuletzt)].filter(Boolean).join(' · '))}</small></span><span class="zahl">${o.alle}</span></button>`).join('')
-    : `<p class="muted small">Noch keine Störung vermerkt. Eingetragen wird auf der Seite eines Objekts über „Störung“.</p>`;
+    : `<p class="muted small">Noch keine Störung vermerkt. Vermerkt wird über „+ › Störung“ oder auf der Seite eines Objekts.</p>`;
   $$('#stoerListe [data-si]').forEach(b => b.onclick = () => {
     const o = l[+b.dataset.si];
     verlaufOeffnen(o.k, o.anlage, o.anlage);
@@ -20765,8 +20893,17 @@ function abschlussStand(k){
   }
   if(n.art === 'sprinkler'){
     voll = sprinklerVoll(d);
+    const ab = sprAusgabeAb(n);
     hinweis = !d.woch.length ? 'Noch kein wöchentlicher Kontrollgang.' : !d.mon.length ? 'Die monatliche Kontrolle fehlt.'
-      : !voll ? 'Noch nicht alle Punkte erfasst.' : 'Alle Kontrollgänge sind vollständig.';
+      : !voll ? 'Noch nicht alle Punkte erfasst.'
+      : ab ? `Bis Monatsende stehen noch Kontrollgänge an – ausgeben ab ${WOCHENTAG[ab.getDay()]} ${ttmm(ab)}.`
+      : 'Alle Kontrollgänge sind vollständig.';
+    if(ab){
+      [['woch', t.woch], ['mon', t.mon]].forEach(([art, punkte]) => (d[art] || []).forEach(g => punkte.forEach((pk, i) => {
+        if((g.w || {})[i] === 'mangel' && !maengel.some(m => m.text === pk)) maengel.push({text:pk});
+      })));
+      return {n, fehlt, maengel, hinweis, voll:false, sig:true, bereit:false};
+    }
     [['woch', t.woch], ['mon', t.mon]].forEach(([art, punkte]) => (d[art] || []).forEach(g => punkte.forEach((pk, i) => {
       if((g.w || {})[i] === 'mangel' && !maengel.some(m => m.text === pk)) maengel.push({text:pk});
     })));
@@ -20774,10 +20911,14 @@ function abschlussStand(k){
     t.anlagen.forEach(a => {
       const z = d.zeilen[a] || {};
       if(!z.status) fehlt.push({id:a, text:a});
-      else if(istMangel(n, z.status)) maengel.push({text:a + (z.bem ? ' · ' + z.bem : '')});
+      /* Ohne Beschreibung und schon offene Mängel sagen es (v1.231, KO-9/KO-12). */
+      else if(istMangel(n, z.status)) maengel.push({text:a + (z.bem ? ' · ' + z.bem : ''), id:a,
+        ohne:!String(z.bem || '').trim(), schonOffen:!!offenerMangel(`${k}|${a}`)});
     });
     voll = !fehlt.length;
-    hinweis = fehlt.length ? `${fehlt.length} ${fehlt.length === 1 ? 'Objekt hat' : 'Objekte haben'} noch keinen Zustand.` : 'Alle Objekte sind geprüft.';
+    hinweis = !t.anlagen.length ? 'Noch keine Objekte angelegt.'          // (v1.231, DR-9)
+      : fehlt.length ? `${fehlt.length} ${fehlt.length === 1 ? 'Objekt hat' : 'Objekte haben'} noch keinen Zustand.` : 'Alle Objekte sind geprüft.';
+    if(!t.anlagen.length) voll = false;
   }
   return {n, fehlt, maengel, hinweis, voll, sig:true, bereit:voll && !!d.signatur};
 }
@@ -20790,7 +20931,9 @@ function renderAbschluss(){
       ${st.fehlt.slice(0, 12).map(f => `<button class="btn eintrag" data-fehlt="${esc(f.id)}" style="margin-top:8px"><span>${esc(f.text)}</span></button>`).join('')}
       ${st.fehlt.length > 12 ? `<p class="muted small" style="margin:8px 0 0">und ${st.fehlt.length - 12} weitere</p>` : ''}</div>`
     + (st.maengel.length ? `<div class="eyebrow">Wird zur Aufgabe</div><div class="card">${
-        st.maengel.map(m => `<p class="small" style="margin:4px 0 0">${esc(m.text)}</p>`).join('')}</div>` : '');
+        st.maengel.map(m => m.ohne && m.id
+          ? `<button class="btn eintrag" data-fehlt="${esc(m.id)}" style="margin-top:6px"><span class="etext">${esc(m.text)}<small>Beschreibung fehlt – antippen zum Nachtragen</small></span></button>`
+          : `<p class="small" style="margin:4px 0 0">${esc(m.text)}${m.schonOffen ? '<span class="muted"> · schon offen, wird als erneut festgestellt vermerkt</span>' : ''}</p>`).join('')}</div>` : '');
   box.querySelectorAll('[data-fehlt]').forEach(b => b.onclick = () => { zurueck(); zurKarte({k, id:b.dataset.fehlt}); });
   /* Die Unterschrift wandert für diese Seite hierher und danach zurück. */
   const sig = $('#sigBlock');
@@ -21082,7 +21225,8 @@ function suchPlaeneHolen(){
 /* Seiten der App (v1.194, Prüfteam): „Urlaub“, „Passwort“, „Sicherung“ …
    ergaben „Nichts gefunden“. Je Seite feste Ersatzwörter. */
 const SEITEN = [
-  {titel:'Abwesenheiten', wo:'Kalender › Abwesenheiten', woerter:'urlaub abwesend abwesenheit krank frei ferien feiertag bundesland', tu:() => setOeffnen('abwesend')},
+  {titel:'Einstellungen', wo:'Mehr', woerter:'einstellungen optionen anpassen', tu:() => go('settings')},   // (v1.231)
+  {titel:'Abwesenheiten', wo:'Kalender › Abwesenheiten', woerter:'urlaub abwesend abwesenheit krank frei ferien feiertag bundesland', tu:() => { setOeffnen('abwesend', 'abw'); abwAbschnitt(); }},
   {titel:'Arbeitszeit', wo:'Mehr › Einstellungen', woerter:'arbeitszeit stunden zeit je arbeitstag', tu:() => setOeffnen('abwesend')},
   {titel:'Zugang', wo:'Mehr › Einstellungen', woerter:'passwort kennwort zugang sperre sperren entsperren', tu:() => setOeffnen('zugang')},
   {titel:'Sicherung', wo:'Mehr › Sicherung', woerter:'sicherung sichern backup datei einlesen wiederherstellen umzug gerät', tu:() => setOeffnen('geraet')},
@@ -21110,7 +21254,11 @@ const SEITEN = [
 function suchSeiten(frage){
   const woerter = suchWoerter(frage);
   if(!woerter.length) return [];
-  return SEITEN.filter(x => woerter.every(w => wortIn(w, x.titel + ' ' + x.woerter)));
+  /* Dazu die Seiten der Anlagentypen (v1.231, Prüfteam NV-5: „Sprinkler“
+     fand gar nichts, die Typseite mit „Kontrolle beginnen“ nie). */
+  const typen = TYPEN_AKTIV.map(n => ({titel:n.label, wo:'Anlagen', woerter:'anlagentyp typ kontrolle prüfung objekte',
+    tu:() => typSeiteOeffnen(n.k)}));
+  return typen.concat(SEITEN).filter(x => woerter.every(w => wortIn(w, x.titel + ' ' + x.woerter)));
 }
 function suchListen(frage){
   const woerter = suchWoerter(frage);
@@ -21178,7 +21326,11 @@ function bestaetigGrund(key){
 const suchWoerter = frage => suchNorm(frage).split(/\s+/).filter(Boolean);
 /* Passt ein Wort in diesen Text? Bei Wörtern mit Ziffern zählen Leerzeichen,
    Striche und Punkte nicht. */
-const wortIn = (w, text) => suchNorm(text).includes(w)
+/* Kurze Wörter (bis drei Zeichen, ohne Ziffer) nur am Wortanfang (v1.231,
+   Prüfteam NV-6): „RWA“ traf sonst „Hausverwaltung“. */
+const amWortanfang = (w, t) => { for(let i = t.indexOf(w); i >= 0; i = t.indexOf(w, i + 1))
+  if(i === 0 || !/[a-z0-9]/.test(t[i - 1])) return true; return false; };
+const wortIn = (w, text) => (w.length <= 3 && !/\d/.test(w) ? amWortanfang(w, suchNorm(text)) : suchNorm(text).includes(w))
   || (/\d/.test(w) && nurZeichen(text).includes(nurZeichen(w)))
   || (suchUnscharf && w.length >= 5 && aehnlichIn(w, suchNorm(text)));
 /* Kleine Tippfehler (v1.216): nur, wenn genau nichts gefunden wurde, und
@@ -21266,7 +21418,7 @@ function ausgegebenJetzt(n){
   if(!n || n.art === 'fremd' || n.art === 'bestand') return '';
   const z = n.art === 'medien' ? expQuartal(n.k) : n.art === 'sprinkler' ? expMonat(n.k) : expZr(n.k, taktVon(n));
   const jetzt = n.art === 'medien' ? jetztZeitraum(true) : n.art === 'sprinkler' ? jetztZeitraum('monat') : jetztZeitraum(taktVon(n));
-  return z && z === jetzt ? z : '';
+  return z && z >= jetzt ? z : '';                          // (v1.231) auch vorab
 }
 /* Der Akku steht mit in der Zeile des Objekts (v1.210) – auf der Typseite
    und in der Suche, seit es die Sammelseite nicht mehr gibt. */
@@ -21287,7 +21439,8 @@ function suchStand00(o){
   const z = zeileVon(o.k, o.id);
   if(n.art === 'fremd') return [o.zusatz, z.datum ? fristText(fristM(z.datum, teilCfg(o.k).monate)) : 'noch nicht geprüft'].filter(Boolean).join(' · ');
   const m = offenerMangel(o.ort);
-  return [z.status ? `${dText(z.datum)} · ${z.status}` : ausgegebenJetzt(n) ? 'geprüft, Blatt ausgegeben' : 'in dieser Kontrolle noch offen',
+  /* Ohne laufende Kontrolle nichts von „dieser Kontrolle“ (v1.231, NV-12). */
+  return [z.status ? `${dText(z.datum)} · ${z.status}` : ausgegebenJetzt(n) ? 'geprüft, Blatt ausgegeben' : begonnen(n) ? 'in dieser Kontrolle noch offen' : '',
           m ? `Mangel seit ${dText(m.festgestellt)}` : ''].filter(Boolean).join(' · ');
 }
 let suchListe = [];
@@ -21321,10 +21474,12 @@ function renderSuche(){
   if(!q){
     suchListe = [];
     const z = suchZuletzt();
-    box.hidden = !z.length;
-    box.innerHTML = z.length ? `<div class="eyebrow" style="margin-top:0">Zuletzt geöffnet</div>`
+    /* Leer statt nichts ein Satz, was sich finden lässt (v1.231, NV-15). */
+    box.hidden = false;
+    box.innerHTML = !z.length ? `<p class="muted small" style="margin:4px 0 0">Findet Objekte, Aufgaben, Termine, Grundrisse und Seiten der App – z.B. „Tür 2“, „Urlaub“ oder „Sicherung“.</p>`
+      : `<div class="eyebrow" style="margin-top:0">Zuletzt geöffnet</div>`
       + z.map((x, i) => `<button class="btn aufgabe eintrag" data-z="${i}"><span class="etext">${esc(x.titel)}<small>${esc(x.zeile)}</small></span></button>`).join('')
-      + `<button type="button" class="btn ghost klein" id="suchZuletztWeg" style="margin:6px 0 0">Liste leeren</button>` : '';
+      + `<button type="button" class="btn ghost klein" id="suchZuletztWeg" style="margin:6px 0 0">Liste leeren</button>`;
     box.querySelectorAll('[data-z]').forEach(b => b.onclick = () => { const x = z[+b.dataset.z]; $('#suche').blur(); suchMerken(x.e); x.tu(); });
     if($('#suchZuletztWeg')) $('#suchZuletztWeg').onclick = () => { Store.set('nwSuchZuletzt', []); renderSuche(); };
     return;
@@ -21522,9 +21677,20 @@ async function ausgeben(){
   try{ await ausgebenLauf(); }
   finally{ ausgebenLaeuft = false; if(current === 'abschluss') renderAbschluss(); else renderBar(); }
 }
+/* Der Sprinkler geht erst in der letzten Woche des Monats hinaus (v1.231,
+   Prüfteam KO-2): früher ausgegeben, fehlten dem Blatt die übrigen
+   Wochengänge, und der Rest des Monats wurde zu einem zweiten, überfälligen
+   Blatt. Liefert den Montag der letzten Woche, solange er noch kommt. */
+function sprAusgabeAb(n){
+  const runde = rundeVon(n);
+  if(runde < jetztZeitraum(false)) return null;          // überzogen: jetzt ausgeben
+  const ab = wochenBeginn(zeitraumEnde(runde));
+  return ab > tagAnfang(new Date()) ? ab : null;
+}
 async function ausgebenLauf(){
   const n = NW(offen), kAus = offen;
   if(n.art === 'medien' && unbestaetigtZahl(DAT.medien)){ toast('Erst die auffälligen Stände bestätigen'); return; }
+  if(n.art === 'sprinkler' && sprAusgabeAb(n)){ toast('Ausgeben erst in der letzten Woche des Monats'); return; }   // (v1.231)
   /* Der Dateiname ist fertig, wie er ist: Prüfmonat und der Kurzname des
      Nachweises, z.B. "26-08 Kontrolle Sprinkler". Der Kurzbefehl muss ihn nur
      durchreichen – kommen später weitere Nachweise dazu, ändert sich dort
@@ -21533,7 +21699,7 @@ async function ausgebenLauf(){
   /* Die Ablesung trägt das Quartal im Namen, alles andere den Prüfmonat. */
   /* Maßgeblich ist wie in der Überschrift der Beginn der Runde, nicht der Tag
      des Abschlusses – sonst rutschte eine überzogene Runde in den neuen Monat. */
-  const stichtag = (alleDaten(offen).sort().shift() || heute());
+  const stichtag = (rundenBeginn(offen) || heute());
   /* Eigene Typen nach ihrem Abstand (v1.148): „26-W41“, „26-H2“, „26“. */
   const teil = n.art === 'medien'
     ? stichtag.slice(2, 4) + '-Q' + (Math.floor((+stichtag.slice(5, 7) - 1) / 3) + 1)
