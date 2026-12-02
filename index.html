@@ -10,6 +10,21 @@
   wöchentlich und monatlich) und hat deshalb eine eigene Ansicht.
 
   ÄNDERUNGEN
+  v1.232 02.12.2026 Große Prüfung, Stufe 3: Gestaltung. Auf schmalen iPhones
+                    (320 px) ragen „Grundriss“ und „Für alle eintragen“ nicht
+                    mehr über den Rand, die Seite rollt nicht mehr seitwärts.
+                    Der Seitentitel wird nur noch abgeschnitten, wenn er gar
+                    nicht passt. Kräftiger: der gelbe Ring, Platzhalter in
+                    Feldern, „Könnte heute mit“ im Kalender; im Dunkeln hat
+                    der rote Löschknopf dunkle Schrift. Haken-Zeilen sind ganz
+                    tippbar (44 px), der Tastaturfokus ist in der Kopfleiste
+                    sichtbar und sieht im Inhalt nicht mehr wie der Ring
+                    „heute fällig“ aus. „Termin löschen“ steht wie „Aufgabe
+                    löschen“ unten über die ganze Breite. Zahlen rechts in
+                    Listen haben überall dieselbe Schrift. Unter Grundrisse und
+                    Zugang hat das ⓘ eine Überschrift. iPad: Kopfknöpfe und
+                    Reiter stehen an der Spalte des Inhalts, und das „+“-Menü
+                    sowie andere Auswahlen erscheinen mittig statt unten.
   v1.231 02.12.2026 Große Prüfung, Stufe 2: Abläufe, Wege und Worte. Zurück aus
                     einer neuen Aufgabe oder einem neuen Termin mit Titel fragt
                     „verwerfen?“ statt still zu verwerfen. „Nächste Kontrolle
@@ -2600,10 +2615,10 @@
   --ok-bg:#EDEDED;
   --warn-bg:#ffffff;
   --field-border:#8A8A8A;
-  --placeholder:#949494;          /* Vorschläge in leeren Feldern und die Lupe */
+  --placeholder:#7A7A7A;          /* Vorschläge in leeren Feldern und die Lupe (v1.232: lesbarer, DS-8) */
   --loeschen:#B3261E;             /* nur Löschen ist rot (v1.183) */
   --dringend:#C0392B;             /* zu spät, Warnung (v1.194: ein Rot mit Dunkelwert) */
-  --bald:#E3A81F;
+  --bald:#C98A00;                 /* (v1.232, DS-6) kräftiger, hob sich auf Weiß kaum ab */
   --f-label:"Barlow Condensed","Avenir Next Condensed","Arial Narrow",sans-serif;
   --f-body:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   --pad:18px;
@@ -2752,6 +2767,7 @@ main{flex:1 0 auto;padding:16px var(--pad) calc(16px + max(env(safe-area-inset-b
 .btn.ghost{background:var(--surface)}   /* seit v1.118 wie alle: weiß */
 .btn.danger{color:var(--loeschen);border-color:var(--loeschen)}
 .btn.primary.gefahr{background:var(--loeschen);border-color:var(--loeschen);color:#fff}
+html.dunkel .btn.primary.gefahr{color:#1a0503}   /* auf hellem Rot dunkle Schrift (v1.232, DS-7) */
 .btn[disabled]{opacity:.55;pointer-events:none;color:var(--ink-soft)}
 .btn.primary[disabled]{background:var(--ink-soft);border-color:var(--ink-soft);color:var(--on-strong);opacity:.6}
 /* Gruppierte Listen (v1.194, E7): ein Kasten, Zeilen mit Trennlinie. */
@@ -2794,7 +2810,7 @@ input[type=checkbox]{-webkit-appearance:none;appearance:none;flex:0 0 22px;width
   border:1.5px solid var(--field-border);border-radius:6px;background:var(--surface) center/16px 16px no-repeat;cursor:pointer}
 input[type=checkbox]:checked{background-color:var(--strong);border-color:var(--strong);
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.2 3L13 4.5' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
-.haken{display:flex;align-items:center;gap:10px;font-size:16px;margin:0 0 6px}
+.haken{display:flex;align-items:center;gap:10px;font-size:16px;margin:0;min-height:44px}   /* ganze Zeile tippbar (v1.232, DS-4) */
 /* Baukasten für eigene Anlagentypen (v1.148). */
 .tbZustand{display:flex;align-items:center;gap:8px;margin:0 0 8px}
 .tbZustand input[data-f="st"]{flex:1;min-width:0}
@@ -2834,7 +2850,7 @@ input[type=checkbox]:checked{background-color:var(--strong);border-color:var(--s
 .btn.eintrag{display:flex;align-items:center;gap:10px;text-align:left;background:var(--surface)}
 .btn.eintrag[hidden]{display:none}
 .btn.eintrag > .etext,.btn.eintrag > span:first-child{flex:1;min-width:0}
-.btn.eintrag .zahl{flex:0 0 auto;color:var(--ink-soft);font-size:14px;font-variant-numeric:tabular-nums}
+.btn.eintrag .zahl{flex:0 0 auto;color:var(--ink-soft);font-size:15px;font-weight:400;font-variant-numeric:tabular-nums}
 .btn.eintrag.still{background:transparent;border-style:dashed}
 .btn.eintrag.still::after{content:none}
 .btn.eintrag::after{content:'›';flex:0 0 auto;font-size:22px;line-height:1;color:var(--ink-soft);margin-top:-2px}
@@ -2853,9 +2869,14 @@ textarea{min-height:150px;line-height:1.4}
 input:focus,select:focus,textarea:focus,button:focus-visible{
   outline:3px solid var(--ink);outline-offset:1px;
 }
+/* Fokus in der Kopfleiste hell (v1.232, DS-2): schwarz auf schwarz war er
+   unsichtbar. Im Inhalt mit Abstand, damit er nicht wie der Ring „heute
+   fällig“ aussieht. */
+header button:focus-visible{outline-color:var(--on-strong)}
+.btn:focus-visible{outline-offset:3px;outline-style:dashed}
 .row{display:flex;gap:8px}
 .row[hidden]{display:none}
-.row > *{flex:1}
+.row > *{flex:1;min-width:0}   /* min-width (v1.232, DS-1): sonst ragte ein Knopf bei 320 px hinaus */
 input.schmal{width:170px}
 /* Einheitliche Feldhöhe (v1.107): Text-, Zahl-, Such-, Datums- und
    Zeitfelder und Auswahllisten sind überall gleich hoch, gefüllt wie leer.
@@ -2915,7 +2936,8 @@ input.dat{flex:0 0 165px;width:165px;padding:8px 10px;font-size:16px}
    Bedienelemente nebeneinander. */
 .pos .name{font-weight:600;margin-bottom:8px}
 .pos .kopf,.stelle .kopf{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
-.pos .kopf input{flex:0 0 auto;width:165px;padding:8px 10px;font-size:16px}
+.pos .kopf input{flex:0 1 165px;min-width:0;width:165px;padding:8px 10px;font-size:16px}   /* darf schrumpfen (v1.232, DS-1) */
+.pos .kopf > *{min-width:0}
 /* Dieselbe Segmentwahl in beiden Kartenarten: .pos traegt sie im Nachweis,
    .stelle in den Einstellungen (Objektkarten). */
 .pos .seg,.stelle .seg,.wichtig .seg,.segfeld .seg,.akkuReihe .seg,.dauerWahl .seg,.seg.arbArt{display:flex;border:1px solid var(--field-border);border-radius:10px;overflow:hidden}
@@ -3068,7 +3090,7 @@ button > .ortIcon:only-child{display:block;margin:auto}
 /* --- Einstellungen ---------------------------------------------------------
    Das Menü: Beschriftung links, Anzahl rechts. */
 .mbtn{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left}
-.mbtn .zahl{color:var(--ink-soft);font-size:14px;font-variant-numeric:tabular-nums}
+.mbtn .zahl{color:var(--ink-soft);font-size:15px;font-weight:400;font-variant-numeric:tabular-nums}
 /* Eine Zeile je Eintrag: Textfeld und Löschen-Knopf nebeneinander. Das Feld
    wächst mit, damit auch ein langer Prüfpunkt vollständig zu lesen ist. */
 .zeile{display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
@@ -3220,7 +3242,7 @@ header .back[hidden]{display:none}
 .firmaRegler .field{flex:1 1 140px;margin:0}
 /* Typ über dem Titel einer Kopfkarte (v1.202): leise, ohne Versalien. */
 .kopfTyp{margin:0 0 4px;font-size:14px;color:var(--ink-soft)}
-.btn.eintrag.blass{opacity:.6}
+.btn.eintrag.blass{opacity:.78}   /* lesbar blass (v1.232, DS-5; war .6) */
 .vorzZeile{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;padding:0;color:var(--ink);font:inherit;font-weight:500;cursor:pointer}
 .vorzZeile .etext{flex:1;min-width:0}
 .vorzZeile small{display:block;margin-top:3px;font-size:14px;font-weight:400;color:var(--ink-soft)}
@@ -3283,6 +3305,14 @@ header .back[hidden]{display:none}
   max-height:80vh;max-height:min(80vh, 100%);overflow:auto}
 .dlgtitel{font-weight:600;margin-bottom:8px}
 #dlg.unten{align-items:flex-end;padding:0 8px calc(8px + env(safe-area-inset-bottom))}
+/* iPad (v1.232, Prüfteam DS-17/DS-19): Kopfknöpfe und Reiter an der Spalte
+   des Inhalts statt an den Bildschirmrändern; Auswahlen von unten stehen
+   dort mittig wie die übrigen Fenster – der Daumen ist nicht unten. */
+@media (min-width:900px){
+  header{padding-left:max(var(--pad), calc((100vw - var(--col)) / 2));padding-right:max(var(--pad), calc((100vw - var(--col)) / 2))}
+  #reiter{padding-left:calc((100vw - var(--col)) / 2);padding-right:calc((100vw - var(--col)) / 2)}
+  #dlg.unten{align-items:center;padding:16px}
+}
 /* Dunkel: Kante und tiefere Abdunklung (v1.194). „Abbrechen“ in Auswahlen
    leiser und abgesetzt – es sah aus wie eine weitere Wahl. */
 html.dunkel #dlg{background:rgba(0,0,0,.72)}
@@ -4310,7 +4340,7 @@ html.dunkel{--leuchten:#4d4113}
       <div id="setSubDyn"></div>
 
       <div id="blockPlaene" hidden>
-        <div class="infozeile"><span class="muted small"></span><button type="button" class="info" aria-label="Erklärung" aria-expanded="false" aria-controls="infPlaene"><span>i</span></button></div>
+        <div class="eyebrow mitInfo" style="margin-top:0">Grundrisse <button type="button" class="info" aria-label="Erklärung" aria-expanded="false" aria-controls="infPlaene"><span>i</span></button></div>
         <p class="muted small infotext" id="infPlaene" hidden style="margin:-2px 0 12px">Bild oder PDF; eine mehrseitige PDF ergibt einen Plan je Seite, zum Umwandeln ist einmal Netz nötig. Die Reihenfolge folgt der Etage im Namen, am Griff ≡ ziehst du sie in deine Reihenfolge. „Ausrichten“: auf jedem Plan dieselben zwei Stellen antippen, etwa zwei Ecken des Treppenhauses – dann sitzen Aufzugsmarken auf allen Etagen richtig, und am Regler wird zwischen den Plänen überblendet. Die Pläne reisen mit der Sicherung.</p>
         <button class="btn ghost klein" id="btnPlanNeu" style="margin:0 0 10px">+ Neuer Grundriss</button>
         <div id="planListe"><p class="muted small">wird geladen …</p></div>
@@ -4326,7 +4356,7 @@ html.dunkel{--leuchten:#4d4113}
       </div>
 
       <div id="blockZugang" hidden>
-        <div class="infozeile"><span class="muted small"></span><button type="button" class="info" aria-label="Erklärung" aria-expanded="false" aria-controls="infZugang"><span>i</span></button></div>
+        <div class="eyebrow mitInfo" style="margin-top:0">Dieses Gerät <button type="button" class="info" aria-label="Erklärung" aria-expanded="false" aria-controls="infZugang"><span>i</span></button></div>
         <p class="muted small infotext" id="infZugang" hidden style="margin:-2px 0 12px">Nach der einmaligen Eingabe bleibt dieses Gerät offen. Gesperrt verlangt es beim nächsten Öffnen wieder das Passwort; andere Geräte bleiben unberührt. Ein neues Passwort: hier den Prüfwert berechnen und die ausgegebene Zeile in die Datei einsetzen lassen.</p>
         <button class="btn ghost klein" id="btnSperren">Gerät sperren</button>
         <!-- Seit v1.189 hier statt für jeden sichtbar auf dem Sperrbildschirm -->
@@ -4400,7 +4430,7 @@ html.dunkel{--leuchten:#4d4113}
 
 <script>
 'use strict';
-const VERSION = 'v1.231';
+const VERSION = 'v1.232';
 const BUILD   = VERSION + ' · 02.12.2026';
 /* Zahnrad wie im E-Assistenten: auf der Startseite trägt die Schaltfläche links
    das Symbol und führt in die Einstellungen, sonst den Pfeil zurück. */
@@ -5684,8 +5714,13 @@ function titelMitte(){
   if(!r.width) return;
   const d = (kopf.left + kopf.right) / 2 - (r.left + r.right) / 2;
   if(Math.abs(d) < 1) return;
-  if(d > 0) h.style.paddingLeft = Math.min(2 * d, r.width / 2) + 'px';
-  else h.style.paddingRight = Math.min(-2 * d, r.width / 2) + 'px';
+  const seite = d > 0 ? 'paddingLeft' : 'paddingRight';
+  let p = Math.min(2 * Math.abs(d), r.width / 2);
+  h.style[seite] = p + 'px';
+  /* Würde der Titel dadurch abgeschnitten, lieber leicht außermittig und
+     ganz lesbar (v1.232, Prüfteam DS-9: bei 320 px „Ausgegebene Blät…“). */
+  const zuViel = h.scrollWidth - h.clientWidth;
+  if(zuViel > 0){ p = Math.max(0, p - zuViel); h.style[seite] = p + 'px'; }
 }
 new MutationObserver(titelMitte).observe(document.querySelector('header'),
   {subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:['hidden', 'class', 'disabled']});
@@ -10090,7 +10125,7 @@ function renderTermin(){
   box.innerHTML = neu ? felder + firmaKarte + kalender + `<button class="btn primary" id="tmAnlegen">Termin anlegen</button>`
     : `<div id="tmKopf"></div>` + firmaKarte + kalender
       + `<details class="angaben" id="tmAngaben"${tmAngabenAuf === t.id ? ' open' : ''}><summary>Angaben bearbeiten</summary>${felder}</details>`
-      + `<div class="knopfzeile"><button class="btn danger klein" id="tmWeg">Löschen</button></div>`;
+      + `<button class="btn danger klein" id="tmWeg" style="margin-top:18px">Termin löschen</button>`;
   terminKopfZeigen(t);
   if($('#tmFirma')){
     const z = firmaZeit(t, firmaTag);
