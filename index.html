@@ -10,6 +10,14 @@
   wöchentlich und monatlich) und hat deshalb eine eigene Ansicht.
 
   ÄNDERUNGEN
+  v1.241 03.12.2026 Farbe und Bewegung, Etappe 4: Feinschliff. Ist eine Eingabe
+                    ungültig (Zählerstand keine Zahl, Titel fehlt), wackelt das
+                    Feld kurz und wird rot, ein Band sagt warum – kein Fenster
+                    mehr dafür. Abschließen zeigt „alles erfasst“ mit grünem ✓,
+                    Fehlendes mit rotem Punkt davor. Beim Ziehen hebt sich die
+                    gegriffene Karte leicht an. Nach „Rückgängig“ steht kurz
+                    „Zurückgeholt“, wo die Handlung selbst nichts sagt. Damit
+                    ist das Konzept „Farbe und Bewegung“ umgesetzt.
   v1.240 03.12.2026 Farbe und Bewegung, Etappe 3: Abschlüsse. Kommt man von einer
                     eben erledigten Aufgabe zurück auf Heute oder in den
                     Kalender, steht ihre Zeile noch einen Augenblick mit grünem
@@ -3405,6 +3413,11 @@ header .back[hidden]{display:none}
 .actionbar .barHinweis{margin:0 0 8px;text-align:center}
 /* Abschlüsse (v1.240). */
 .btn.eintrag.geist{pointer-events:none}
+/* Feinschliff (v1.241): Abschließen mit grünem ✓, Fehlendes mit rotem Punkt;
+   die gegriffene Karte hebt sich an. */
+.abVoll{color:var(--gut);font-weight:600}
+.punktRot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--dringend);margin-right:8px;vertical-align:1px}
+.zieht{transform-origin:center;box-shadow:0 14px 34px rgba(0,0,0,.26)!important}
 .heuteFertig{display:flex;align-items:center;gap:2px;color:var(--gut);font-weight:600;font-size:15px;margin:2px 0 4px}
 #fertigKarte{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:24px;background:rgba(0,0,0,.12)}
 #fertigKarte .fkBox{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:22px 26px;text-align:center;
@@ -4564,7 +4577,7 @@ html.dunkel{--leuchten:#4d4113}
 
 <script>
 'use strict';
-const VERSION = 'v1.240';
+const VERSION = 'v1.241';
 const BUILD   = VERSION + ' · 03.12.2026';
 /* Zahnrad wie im E-Assistenten: auf der Startseite trägt die Schaltfläche links
    das Symbol und führt in die Einstellungen, sonst den Pfeil zurück. */
@@ -6724,7 +6737,7 @@ function ziehenSortieren(box, sel, fertig){
       reihe.forEach(x => { if(x !== el) x.classList.add('ziehNachbar'); });
       const zeichnen = () => {
         const dy = (y - e.clientY) + (b.scrollTop - s0);
-        el.style.transform = `translateY(${dy}px)`;
+        el.style.transform = `translateY(${dy}px) scale(${bewegungAn() ? 1.02 : 1})`;   // angehoben (v1.241)
         const mitte = pos[von].top + pos[von].h / 2 + dy;
         ziel = von;
         for(let k = von + 1; k < reihe.length; k++) if(mitte > pos[k].top + pos[k].h / 2) ziel = k;
@@ -6893,7 +6906,15 @@ function toast(t){
 }
 /* Dieselbe Meldung mit „Rückgängig“ (v1.69) – etwas länger stehend und nur
    dann antippbar; sonst ließe sie keinen Tipp auf die Seite darunter durch. */
-function toastRueck(t, aktion){ toastKnopf(t, 'Rückgängig', () => { weichVormerken(); aktion(); }); }   // (v1.225)
+/* Rückgängig sagt, dass es gewirkt hat (v1.241): sagt die Handlung selbst
+   nichts, steht kurz „Zurückgeholt“ im Band. */
+function toastRueck(t, aktion){ toastKnopf(t, 'Rückgängig', () => { weichVormerken(); aktion();
+  setTimeout(() => { if(!$('#toast').classList.contains('on')) toast('Zurückgeholt'); }, 30); }); }   // (v1.225)
+/* Ein Feld wackelt einmal seitlich (v1.241) – für ungültige oder fehlende Eingaben. */
+function wackeln(el){
+  if(!el) return;
+  bewegen(el, [{transform:'none'}, {transform:'translateX(-6px)'}, {transform:'translateX(5px)'}, {transform:'translateX(-3px)'}, {transform:'translateX(2px)'}, {transform:'none'}], 280, 'ease-out');
+}
 /* Meldung mit eigenem Knopf (v1.212), z.B. „An Outlook senden“. */
 function toastKnopf(t, wort, aktion, ms = 4500){
   const el = $('#toast'), stand = el.classList.contains('on');
@@ -9987,7 +10008,7 @@ function renderAufgabe(){
   $('#aufgNotiz').oninput = e => { a.notiz = e.target.value; sichern(); };
   $('#aufgNotiz').onchange = () => kopfNeu();
   if(neu) $('#aufgAnlegen').onclick = () => {
-    if(!a.titel.trim()){ toast('Bitte einen Titel eintragen'); $('#aufgTitel').focus(); return; }
+    if(!a.titel.trim()){ toast('Bitte einen Titel eintragen'); $('#aufgTitel').focus(); wackeln($('#aufgTitel')); return; }
     delete a.entwurf; AUFG.push(a); saveAufg();
     toast('Aufgabe angelegt'); zurueck();
   };
@@ -10472,7 +10493,7 @@ function renderTermin(){
   if($('#tmOutlookSenden')) $('#tmOutlookSenden').onclick = () => { endeAngleichen(); outlookSenden(t); };
   if($('#tmOutlookDatei')) $('#tmOutlookDatei').onclick = () => { endeAngleichen(); outlookDateiSenden(t); };
   if($('#tmAnlegen')) $('#tmAnlegen').onclick = () => {
-    if(!t.titel.trim()){ toast('Bitte einen Titel eintragen'); $('#tmTitel').focus(); return; }
+    if(!t.titel.trim()){ toast('Bitte einen Titel eintragen'); $('#tmTitel').focus(); wackeln($('#tmTitel')); return; }
     endeAngleichen();
     delete t.entwurf; TERM.push(t); saveTerm();
     /* Das Teilen-Menü zuerst, solange der Tipp noch als Tipp gilt – iOS lässt
@@ -21289,8 +21310,8 @@ function renderAbschluss(){
   if(!st){ box.innerHTML = ''; return; }
   $('#titel').textContent = 'Abschließen';
   box.innerHTML = `<div class="eyebrow" style="margin-top:0">${esc(st.n.label)}</div>
-    <div class="card"><p style="margin:0">${st.voll ? '✓ ' : ''}${esc(st.hinweis)}</p>
-      ${st.fehlt.slice(0, 12).map(f => `<button class="btn eintrag" data-fehlt="${esc(f.id)}" style="margin-top:8px"><span>${esc(f.text)}</span></button>`).join('')}
+    <div class="card"><p style="margin:0" class="${st.voll ? 'abVoll' : ''}">${st.voll ? `<span class="zz ok" aria-hidden="true">${ZZ_HAKEN}</span>` : ''}${esc(st.hinweis)}</p>
+      ${st.fehlt.slice(0, 12).map(f => `<button class="btn eintrag" data-fehlt="${esc(f.id)}" style="margin-top:8px"><span class="etext"><span class="punktRot" aria-hidden="true"></span>${esc(f.text)}</span></button>`).join('')}
       ${st.fehlt.length > 12 ? `<p class="muted small" style="margin:8px 0 0">und ${st.fehlt.length - 12} weitere</p>` : ''}</div>`
     + (st.maengel.length ? `<div class="eyebrow">Wird zur Aufgabe</div><div class="card">${
         st.maengel.map(m => m.ohne && m.id
@@ -21538,6 +21559,11 @@ let pruefOffen = false;
 function standPruefen(d, key, box, weiter, erzwingen){
   const stand = String((d.stand || {})[key] ?? '').trim();
   pruefZeileSetzen(box, d, key);
+  /* Keine Zahl (v1.241): das Feld wackelt und wird rot, ein Band sagt warum –
+     kein Fenster, wo ein Wackeln reicht. */
+  const feld = box && box.querySelector('input[inputmode="decimal"], input:not([type="date"])');
+  if(feld) feld.toggleAttribute('aria-invalid', standUngueltig(stand));
+  if(standUngueltig(stand)){ wackeln(feld); toast('Keine gültige Zahl – Ziffern und ein Komma, z.B. 1234,5'); return; }
   if(!stand || !unbestaetigt(d, key)){ if(!erzwingen) weiter(); return; }
   if(pruefOffen) return;
   if(!erzwingen && gefragt[key] === stand) return;

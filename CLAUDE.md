@@ -385,6 +385,35 @@ steht.
   Bewegung, nüchtern bleibend – Signalfarben, Deutlichkeit, Abhaken,
   Animationen. Konzept als Artifact „Farbe und Bewegung“.
 
+## Farbe und Bewegung (v1.238–v1.241, Jean: „alles wie empfohlen“, Artifact „Farbe und Bewegung“)
+
+- Signalfarben: `--gut` (Grün = in Ordnung/erledigt), `--dringend` (Rot),
+  `--bald` (Gelb), je mit Dunkelwert; `--gut-hauch`, `--mangel-hauch`,
+  `--auf-signal` (Schrift auf Grün/Rot, im Dunkeln dunkel). Blätter bleiben
+  schwarz-weiß, `ruhig` macht alles still.
+- Ampel (Jean): überfällig rot, heute gelb (Klasse bleibt `ring-heute`, Farbe
+  `--bald`), morgen ohne Ring; angefangen/Vorbereitung gelb. Plakette rechts
+  in der Zeile: `plaketteVon(a)`/`plaketteHtml` in `aufgabeKnopf` und
+  `renderAlle` (dort nimmt `wieHeute` auch „morgen ohne Ring“ der Liste).
+- Zustandsknöpfe `.stOk`/`.stMangel` (und Sprinkler `data-w`) gedrückt grün/
+  rot; Karten `zustandZeichen(n, st)` (✓ grün / ! rot, `ZZ_HAKEN`); Mangel-
+  balken rot mit Hauch.
+- Abhaken: `abhakenZeigen(karte, mangel, e)` nach dem Neuaufbau (✓ zeichnet
+  sich, `welle(btn, x, y)` füllt von der Tippstelle, `.fuellt`); das Zuklappen
+  bleibt das Nachrücken per `weichMerken` (Höhe nie animieren – ruckelt).
+  Leiste: `fortHtml`/`fortSpielen` (Balken grün/rot/grau, Zahl zählt,
+  Aufleuchten bei voll, „✓ Abschließen“), nicht beim Sprinkler.
+- Abschlüsse: `geistVor` (in `erledigenMit`) → `geistAnfang`/`geistEnde` in
+  `renderHome`/`renderWochenplan` (Zeile mit grünem Ring bleibt 0,5 s, dann
+  weich weg); `fertigKarte(titel, zeilen)` nach dem Ausgeben (1,5 s, Tipp
+  schließt; `taetFragen` erst nach 1,7 s); `heuteFertig` in `heuteZeile`
+  (`heuteAusgegeben` nur für die Sitzung).
+- Feinschliff: `wackeln(el)` (Zählerstand ohne Zahl jetzt ohne Fenster,
+  fehlender Titel), `.abVoll`/`.punktRot` auf Abschließen, `.zieht` hebt an
+  (`scale(1.02)`), `toastRueck` meldet „Zurückgeholt“. Gleitende Summen auf
+  Heute sind nicht umgesetzt (nur der Zähler im Fortschrittsbalken).
+- Tippsperre gilt nicht für die ganze Kopfleiste (v1.239).
+
 ## Aufgabenliste und Planung (Stand v1.102)
 
 - Gruppen nach Tag (`aufgaben()`, `gruppeVon`): Überfällig, Heute, Morgen,
