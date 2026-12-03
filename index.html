@@ -10,6 +10,10 @@
   wöchentlich und monatlich) und hat deshalb eine eigene Ansicht.
 
   ÄNDERUNGEN
+  v1.235 03.12.2026 Der Sprinkler lässt sich wieder ausgeben, auch wenn noch
+                    Kontrollgänge des Monats fehlen (Jean: so gewollt). Die
+                    Sperre „erst nach dem letzten Kontrollgang des Monats“ aus
+                    der großen Prüfung ist zurückgenommen.
   v1.234 03.12.2026 Große Prüfung, Praxistest und Nachprüfung. Zählerstände in
                     deutscher Schreibweise werden richtig gelesen („1.234,5“
                     ist 1234,5, „45 678“ ist 45678), „12.3.4“ gilt nicht.
@@ -4460,7 +4464,7 @@ html.dunkel{--leuchten:#4d4113}
 
 <script>
 'use strict';
-const VERSION = 'v1.234';
+const VERSION = 'v1.235';
 const BUILD   = VERSION + ' · 03.12.2026';
 /* Zahnrad wie im E-Assistenten: auf der Startseite trägt die Schaltfläche links
    das Symbol und führt in die Einstellungen, sonst den Pfeil zurück. */
@@ -20990,17 +20994,10 @@ function abschlussStand(k){
   }
   if(n.art === 'sprinkler'){
     voll = sprinklerVoll(d);
-    const ab = sprAusgabeAb(n);
+    /* Ausgeben geht auch, wenn noch Wochengänge des Monats fehlen – so von
+       Jean gewollt (v1.235; die Sperre aus v1.231–v1.234 ist zurückgenommen). */
     hinweis = !d.woch.length ? 'Noch kein wöchentlicher Kontrollgang.' : !d.mon.length ? 'Die monatliche Kontrolle fehlt.'
-      : !voll ? 'Noch nicht alle Punkte erfasst.'
-      : ab ? `Der letzte Kontrollgang des Monats (${WOCHENTAG[ab.getDay()]} ${ttmm(ab)}) steht noch aus – danach ausgeben`
-      : 'Alle Kontrollgänge sind vollständig.';
-    if(ab){
-      [['woch', t.woch], ['mon', t.mon]].forEach(([art, punkte]) => (d[art] || []).forEach(g => punkte.forEach((pk, i) => {
-        if((g.w || {})[i] === 'mangel' && !maengel.some(m => m.text === pk)) maengel.push({text:pk});
-      })));
-      return {n, fehlt, maengel, hinweis, voll:false, sig:true, bereit:false};
-    }
+      : !voll ? 'Noch nicht alle Punkte erfasst.' : 'Alle Kontrollgänge sind vollständig.';
     [['woch', t.woch], ['mon', t.mon]].forEach(([art, punkte]) => (d[art] || []).forEach(g => punkte.forEach((pk, i) => {
       if((g.w || {})[i] === 'mangel' && !maengel.some(m => m.text === pk)) maengel.push({text:pk});
     })));
@@ -21780,26 +21777,9 @@ async function ausgeben(){
    Prüfteam KO-2): früher ausgegeben, fehlten dem Blatt die übrigen
    Wochengänge, und der Rest des Monats wurde zu einem zweiten, überfälligen
    Blatt. Liefert den Montag der letzten Woche, solange er noch kommt. */
-/* Seit v1.234 (Prüfteam NP-3): die Woche, in der der Monat endet, braucht wie
-   in sprinklerMonat („letzte Woche: erst noch der Wochengang, danach die
-   Ausgabe“) ihren Kontrollgang – vorher genügte schon der Montag. Liefert den
-   Tag, bis zu dem er fällig ist, solange er fehlt; ist in dieser Woche bis
-   Monatsende kein Arbeitstag (Urlaub), null. */
-function sprAusgabeAb(n){
-  const runde = rundeVon(n);
-  if(runde < jetztZeitraum(false)) return null;          // überzogen: jetzt ausgeben
-  const ende = zeitraumEnde(runde), mo = wochenBeginn(ende);
-  const fr = new Date(mo.getFullYear(), mo.getMonth(), mo.getDate() + 4);
-  const tag = wirksamerTag(fr < ende ? fr : ende, mo).tag;
-  if(!tag) return null;
-  const d = DAT[n.k], punkte = teilCfg(n.k).woch;
-  if(((d && d.woch) || []).some(g => g.datum && inWoche(g.datum, tag) && alsDatum(g.datum) <= ende && gangVoll(g, punkte))) return null;
-  return tag;
-}
 async function ausgebenLauf(){
   const n = NW(offen), kAus = offen;
   if(n.art === 'medien' && unbestaetigtZahl(DAT.medien)){ toast('Erst die auffälligen Stände bestätigen'); return; }
-  if(n.art === 'sprinkler' && sprAusgabeAb(n)){ toast('Erst nach dem letzten Kontrollgang des Monats ausgeben'); return; }   // (v1.231)
   /* Der Dateiname ist fertig, wie er ist: Prüfmonat und der Kurzname des
      Nachweises, z.B. "26-08 Kontrolle Sprinkler". Der Kurzbefehl muss ihn nur
      durchreichen – kommen später weitere Nachweise dazu, ändert sich dort

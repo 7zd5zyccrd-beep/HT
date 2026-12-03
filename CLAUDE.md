@@ -321,8 +321,9 @@ steht.
 - Zählerstände: `standUngueltig` (keine Zahl) gilt immer als unbestätigt und
   lässt sich nur korrigieren; `MED_ALT` nimmt nur Zahlen. Sprinkler-Drücke:
   `barOk` in `gangVoll`, Feld mit `aria-invalid`.
-- `ausgebenLauf` arbeitet nach den await-Stellen mit `kAus`. Sprinkler erst
-  ab der letzten Woche des Monats (`sprAusgabeAb`). Vorab begonnene Kontrolle:
+- `ausgebenLauf` arbeitet nach den await-Stellen mit `kAus`. Der Sprinkler
+  darf auch mit fehlenden Wochengängen hinaus (Jean, v1.235: so gewollt; die
+  Sperre `sprAusgabeAb` aus v1.231–v1.234 ist entfernt). Vorab begonnene Kontrolle:
   `rundenBeginn(k)` schiebt Daten in einem schon ausgegebenen Zeitraum in den
   nächsten; Vergleiche mit `expZr` darum `>=` statt `===`.
 - Störung mit Akkutausch merkt `akkuSetz`/`akkuHist`; `stoerAkkuZurueck`
@@ -343,18 +344,19 @@ steht.
   Hinweis); AbortError beim Teilen fragt nach. `paketSaeubern` vor dem
   Einlesen. `blattEntschaerfen` vor dem Zeigen eines Blatts aus der Historie.
 - Planung: `heuteRest()` an freien Tagen 0, `planPruefen` frühestens ab dem
-  nächsten Arbeitstag, „fällig war Fr …“ statt „überfällig“, solange die
-  echte Frist (`a.original`) noch kommt. Abfuhr-Auslöser zählt Arbeitstage.
+  nächsten Arbeitstag. Fällt die Frist auf einen freien Tag, der noch kommt
+  (Sonntagsfrist am Samstag), steht sie unter „Heute“ (`a.faellig` nie vor
+  heute, solange `a.original` noch kommt; v1.233). Abfuhr-Auslöser zählt
+  Arbeitstage.
 - Titel: setsub 'nw' von der Typseite „Einstellungen“, 'objekte' „Objekte“,
   'abwesend' mit k='abw' „Abwesenheiten“ (`abwAbschnitt`, `abwAufraeumen`).
-- Suche: Wörter bis 3 Zeichen nur am Wortanfang (`amWortanfang`),
-  Anlagentypen und „Einstellungen“ als Seiten-Treffer.
+- Suche: Wörter bis 3 Zeichen nur am Anfang oder Ende eines Wortes
+  (`amWortrand`, seit v1.234; „tür“ findet „Kellertür“, „rwa“ nicht
+  „Hausverwaltung“), Anlagentypen und „Einstellungen“ als Seiten-Treffer.
 - Runde 2 (v1.233/234): `zrAb` vergleicht Zeiträume nur gleicher Art (nach
-  geändertem Abstand nur Gleichheit). Sprinkler: `sprAusgabeAb` verlangt den
-  Kontrollgang der Woche, in der der Monat endet (wie `sprinklerMonat`), außer
-  sie ist bis Monatsende ganz frei. `zahlNorm` (deutsche Schreibweise) vor
-  `zahl`, `standUngueltig` streng. Suche: kurze Wörter am Wortrand
-  (`amWortrand`). Tippsperre gilt nicht für `#reiter` und `#btnBack`.
+  geändertem Abstand nur Gleichheit). `zahlNorm` (deutsche Schreibweise) vor
+  `zahl`, `standUngueltig` streng. Tippsperre gilt nicht für `#reiter` und
+  `#btnBack`.
   `n.datumFest` (beim Erledigen gewähltes Datum) nimmt eine Folge aus dem
   Vorziehen. Termin-Mail nur mit `CFG.outlookAn`.
 - Nicht umgesetzt (offen, ggf. mit Jean klären): PX-4 (neue Objekte oben,
