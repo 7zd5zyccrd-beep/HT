@@ -349,7 +349,17 @@ steht.
   'abwesend' mit k='abw' „Abwesenheiten“ (`abwAbschnitt`, `abwAufraeumen`).
 - Suche: Wörter bis 3 Zeichen nur am Wortanfang (`amWortanfang`),
   Anlagentypen und „Einstellungen“ als Seiten-Treffer.
-- Nicht umgesetzt (offen, ggf. mit Jean klären): iPad zweispaltig/Kalender
+- Runde 2 (v1.233/234): `zrAb` vergleicht Zeiträume nur gleicher Art (nach
+  geändertem Abstand nur Gleichheit). Sprinkler: `sprAusgabeAb` verlangt den
+  Kontrollgang der Woche, in der der Monat endet (wie `sprinklerMonat`), außer
+  sie ist bis Monatsende ganz frei. `zahlNorm` (deutsche Schreibweise) vor
+  `zahl`, `standUngueltig` streng. Suche: kurze Wörter am Wortrand
+  (`amWortrand`). Tippsperre gilt nicht für `#reiter` und `#btnBack`.
+  `n.datumFest` (beim Erledigen gewähltes Datum) nimmt eine Folge aus dem
+  Vorziehen. Termin-Mail nur mit `CFG.outlookAn`.
+- Nicht umgesetzt (offen, ggf. mit Jean klären): PX-4 (neue Objekte oben,
+  ohne Griff), PX-6 Kalender „nichts eingeplant“ an Tagen mit Fälligem,
+  PX-7/PX-9/PX-10 (Kleinigkeiten, siehe Prüfbericht), iPad zweispaltig/Kalender
   als Raster (DS-18), Einstellungen einheitlich in Karten (DS-13),
   Segmenttexte kürzer (DS-12), Wischen von links als Zurück (NV-16), Mangel
   bei Fremdprüfung (KO-17), Dateinamen „Prüfung …“ der Vorlagen (NV-10, mit
