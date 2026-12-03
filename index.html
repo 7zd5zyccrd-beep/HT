@@ -10,6 +10,16 @@
   wöchentlich und monatlich) und hat deshalb eine eigene Ansicht.
 
   ÄNDERUNGEN
+  v1.236 03.12.2026 Sprinkler: Haken „Wartung durch Firma“ unter den monatlichen
+                    Kontrollen (Jean), dazu Tag und – freiwillig – die Firma.
+                    Er ersetzt die monatliche Kontrolle und die Wochengänge:
+                    abschließen und ausgeben geht dann auch ohne sie, auf Heute
+                    gilt der Monat als abgeschlossen, und auf dem Blatt steht
+                    „Monatliche Kontrolle: Wartung durch Firma … am …“.
+                    Kontrollgänge, die nach dem Ausgeben im selben Monat
+                    eingetragen werden, zählen zum nächsten Monat – bis dahin
+                    entstand ein zweites Blatt, das im Folgemonat als
+                    überfällig dastand.
   v1.235 03.12.2026 Der Sprinkler lässt sich wieder ausgeben, auch wenn noch
                     Kontrollgänge des Monats fehlen (Jean: so gewollt). Die
                     Sperre „erst nach dem letzten Kontrollgang des Monats“ aus
@@ -4464,7 +4474,7 @@ html.dunkel{--leuchten:#4d4113}
 
 <script>
 'use strict';
-const VERSION = 'v1.235';
+const VERSION = 'v1.236';
 const BUILD   = VERSION + ' · 03.12.2026';
 /* Zahnrad wie im E-Assistenten: auf der Startseite trägt die Schaltfläche links
    das Symbol und führt in die Einstellungen, sonst den Pfeil zurück. */
@@ -5412,7 +5422,7 @@ function alleDaten(k){
   const d = DAT[k]; if(!d) return [];
   if(d.datum) return [d.datum];                      // Ablesung: ein Datum je Runde
   if(d.zeilen) return zeilenJetzt(k).map(z => z.datum).filter(Boolean);
-  return [...(d.woch || []), ...(d.mon || [])].map(g => g.datum).filter(Boolean);
+  return [...(d.woch || []), ...(d.mon || []), sprFirma(d) ? d.firma : {}].map(g => g.datum).filter(Boolean);
 }
 /* Prüfmonat für die Überschrift: der Monat, in dem geprüft wurde. Genommen wird
    das späteste erfasste Datum; steht noch keines da, der laufende Monat. */
@@ -5430,6 +5440,13 @@ function alleDaten(k){
 const zrAb = (z, ref) => !!z && !!ref && (z.replace(/\d/g, '') === ref.replace(/\d/g, '') ? z >= ref : z === ref);
 function rundenBeginn(k){
   const t = alleDaten(k).sort().shift() || '', n = NW(k);
+  /* Sprinkler (v1.236, Jean): Gänge nach dem Ausgeben im selben Monat
+     gehören zum nächsten Monat – sonst entstand ein zweites Blatt, das im
+     Folgemonat als überfällig dastand. */
+  if(t && n && n.art === 'sprinkler'){
+    const z = expMonat(k);
+    return zrAb(z, monatVon(t)) ? tagPlus(isoTag(zeitraumEnde(z)), 1) : t;
+  }
   if(!t || !n || n.art) return t;
   const takt = taktVon(n), z = expZr(k, takt);
   return zrAb(z, zrVon(takt, t)) ? tagPlus(isoTag(zeitraumEnde(z)), 1) : t;
@@ -5476,8 +5493,12 @@ const zeilenJetzt = k => {
 /* Ein Kontrollgang: Datum und je Punkt ein Wert – Zahl bei den Druckpunkten,
    sonst "io" oder "mangel". */
 const gangVoll = (g, punkte) => punkte.every((p, i) => istBar(p) ? barOk(g.w[i]) : String(g.w[i] ?? '').trim() !== '');
+/* Wartung durch Firma (v1.236, Jean): hat eine Firma die Anlage gewartet,
+   ersetzt das die monatliche Kontrolle und die Wochengänge – ausgegeben wird
+   dann auch ohne sie. Erfasste Gänge müssen trotzdem vollständig sein. */
+const sprFirma = d => !!(d && d.firma && d.firma.an);
 const sprinklerVoll = d =>
-  d.woch.length > 0 && d.mon.length > 0 &&
+  (sprFirma(d) || (d.woch.length > 0 && d.mon.length > 0)) &&
   d.woch.every(g => gangVoll(g, teilCfg('sprinkler').woch)) &&
   d.mon.every(g => gangVoll(g, teilCfg('sprinkler').mon));
 
@@ -5607,7 +5628,7 @@ function fremdRing(k){
 function begonnen(n){
   const d = DAT[n.k]; if(!d) return false;
   if(n.art === 'medien')    return Object.values(d.stand || {}).some(v => String(v).trim() !== '');
-  if(n.art === 'sprinkler') return (d.woch || []).length > 0 || (d.mon || []).length > 0;
+  if(n.art === 'sprinkler') return (d.woch || []).length > 0 || (d.mon || []).length > 0 || sprFirma(d);
   return zeilenJetzt(n.k).some(z => z.status);
 }
 /* Zu welchem Zeitraum die laufende Runde gehört: eine angefangene nach ihrem
@@ -5648,8 +5669,8 @@ function zeitraumText(z){
    Lagen: Kontrolle offen, Kontrolle abgeschlossen und nichts zu tun, oder
    Ausgabe fällig (letzte Woche des Monats, Vormonat nicht ausgegeben, ein
    unvollständiger Gang aus einer früheren Woche). */
-const monAbgeschlossen = d => !!d && (d.mon || []).length > 0
-  && d.mon.every(g => g.zu && gangVoll(g, teilCfg('sprinkler').mon));
+const monAbgeschlossen = d => !!d && (sprFirma(d) || (d.mon || []).length > 0)
+  && (d.mon || []).every(g => g.zu && gangVoll(g, teilCfg('sprinkler').mon));
 /* Ausgegeben mit dem Wochengang dieser Woche (v1.102): die Ausgabe leert den
    Nachweis – ohne diesen Vermerk stünde der eben erledigte Gang wieder als
    fehlend in der Liste. */
@@ -13097,6 +13118,14 @@ function renderSprinkler(){
   $('#nwListe').innerHTML =
       abschnitt('woch', t.woch, 'Wöchentliche Kontrollen', WOCH_MAX)
     + abschnitt('mon',  t.mon,  'Monatliche Kontrollen', 1)
+    /* Wartung durch Firma (v1.236, Jean): ein Haken, dazu Tag und Firma. */
+    + `<div class="card" id="spFirma">
+         <label class="haken"><input type="checkbox" id="spFirmaAn"${sprFirma(d) ? ' checked' : ''}> Wartung durch Firma</label>
+         <div id="spFirmaFelder"${sprFirma(d) ? '' : ' hidden'}>
+           <label class="field"><span>Am</span><input type="date" id="spFirmaDatum" class="schmal" max="${heute()}" value="${esc((d.firma || {}).datum || '')}"></label>
+           <label class="field" style="margin-bottom:0"><span>Firma (freiwillig)</span><input id="spFirmaName" placeholder="z.B. Minimax" value="${esc((d.firma || {}).name || '')}"></label>
+           <p class="muted small" style="margin:8px 0 0">Ersetzt die monatliche Kontrolle und die Wochengänge dieses Monats; steht so auf dem Blatt.</p>
+         </div></div>`
     + `<div class="eyebrow">Mängel und Bemerkungen</div>
        <textarea id="spMaengel" style="min-height:120px"
          placeholder="Mängel, die nicht sofort behoben wurden, und sonstige Bemerkungen">${esc(d.maengel)}</textarea>`;
@@ -13174,6 +13203,18 @@ function renderSprinkler(){
     };
   });
   $('#spMaengel').oninput = e => { d.maengel = e.target.value; saveDat(); };
+  $('#spFirmaAn').onchange = e => {
+    d.firma = Object.assign({datum:heute(), name:''}, d.firma || {}, {an:e.target.checked});
+    if(!d.firma.datum) d.firma.datum = heute();
+    $('#spFirmaFelder').hidden = !d.firma.an;
+    $('#spFirmaDatum').value = d.firma.datum;
+    saveDat(); renderBar();
+  };
+  $('#spFirmaDatum').onchange = e => {
+    if(!e.target.value || e.target.value > heute()){ e.target.value = (d.firma || {}).datum || heute(); return; }
+    d.firma.datum = e.target.value; saveDat();
+  };
+  $('#spFirmaName').oninput = e => { d.firma.name = e.target.value.trim(); saveDat(); };
   /* Kommt der Aufruf vom monatlichen Eintrag der Startseite, gleich dorthin. */
   if(sprungZiel === 'mon'){
     const ziel = $('#ab-mon');
@@ -19740,9 +19781,11 @@ function barInhalt(){
     }
     if(NW(offen).art === 'sprinkler'){
       voll = sprinklerVoll(d);
-      hinweis = !d.woch.length ? 'Noch kein wöchentlicher Kontrollgang'
+      hinweis = voll           ? ''
+              : sprFirma(d)    ? 'Noch nicht alle Punkte erfasst'
+              : !d.woch.length ? 'Noch kein wöchentlicher Kontrollgang'
               : !d.mon.length  ? 'Monatliche Kontrolle fehlt'
-              : !voll          ? 'Noch nicht alle Punkte erfasst' : '';
+              : 'Noch nicht alle Punkte erfasst';
     }else{
       const fehlt = zeilenJetzt(offen).filter(z => !z.status).length;
       voll = !fehlt;
@@ -19847,6 +19890,8 @@ function sprinklerBlatt(k){
     <div class="meta">${esc(CFG.objekt || '')}</div>
     ${tabelle('Wöchentliche Kontrollen', t.woch, d.woch)}
     ${tabelle('Monatliche Kontrollen',  t.mon,  d.mon)}
+    ${sprFirma(d) ? `<div class="check"><div class="ctitel">${d.mon.length ? 'Wartung' : 'Monatliche Kontrolle'}</div><div class="vor">${
+      esc(['Wartung durch Firma' + (d.firma.name ? ' ' + d.firma.name : ''), d.firma.datum ? 'am ' + dText(d.firma.datum) : ''].filter(Boolean).join(' '))}</div></div>` : ''}
     ${feld('Mängel und Bemerkungen', d.maengel)}
     <div class="sig"><div>
       ${d.signatur ? `<img src="${d.signatur}" alt="Unterschrift">`
@@ -20996,8 +21041,11 @@ function abschlussStand(k){
     voll = sprinklerVoll(d);
     /* Ausgeben geht auch, wenn noch Wochengänge des Monats fehlen – so von
        Jean gewollt (v1.235; die Sperre aus v1.231–v1.234 ist zurückgenommen). */
-    hinweis = !d.woch.length ? 'Noch kein wöchentlicher Kontrollgang.' : !d.mon.length ? 'Die monatliche Kontrolle fehlt.'
-      : !voll ? 'Noch nicht alle Punkte erfasst.' : 'Alle Kontrollgänge sind vollständig.';
+    hinweis = !voll && !sprFirma(d) && !d.woch.length ? 'Noch kein wöchentlicher Kontrollgang.'
+      : !voll && !sprFirma(d) && !d.mon.length ? 'Die monatliche Kontrolle fehlt.'
+      : !voll ? 'Noch nicht alle Punkte erfasst.'
+      : sprFirma(d) ? `Wartung durch Firma${d.firma.datum ? ' am ' + dText(d.firma.datum) : ''} vermerkt.`
+      : 'Alle Kontrollgänge sind vollständig.';
     [['woch', t.woch], ['mon', t.mon]].forEach(([art, punkte]) => (d[art] || []).forEach(g => punkte.forEach((pk, i) => {
       if((g.w || {})[i] === 'mangel' && !maengel.some(m => m.text === pk)) maengel.push({text:pk});
     })));

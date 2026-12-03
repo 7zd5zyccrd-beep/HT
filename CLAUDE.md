@@ -323,7 +323,11 @@ steht.
   `barOk` in `gangVoll`, Feld mit `aria-invalid`.
 - `ausgebenLauf` arbeitet nach den await-Stellen mit `kAus`. Der Sprinkler
   darf auch mit fehlenden Wochengängen hinaus (Jean, v1.235: so gewollt; die
-  Sperre `sprAusgabeAb` aus v1.231–v1.234 ist entfernt). Vorab begonnene Kontrolle:
+  Sperre `sprAusgabeAb` aus v1.231–v1.234 ist entfernt). Wartung durch Firma
+  (v1.236, Jean): `DAT.sprinkler.firma {an, datum, name}`, `sprFirma(d)` ersetzt
+  in `sprinklerVoll`/`monAbgeschlossen` Monat und Wochengänge, zählt in
+  `begonnen`/`alleDaten`, Zeile im `sprinklerBlatt`. Gänge nach dem Ausgeben im
+  selben Monat zählen über `rundenBeginn` zum nächsten Monat. Vorab begonnene Kontrolle:
   `rundenBeginn(k)` schiebt Daten in einem schon ausgegebenen Zeitraum in den
   nächsten; Vergleiche mit `expZr` darum `>=` statt `===`.
 - Störung mit Akkutausch merkt `akkuSetz`/`akkuHist`; `stoerAkkuZurueck`
