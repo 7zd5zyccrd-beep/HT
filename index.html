@@ -10,6 +10,15 @@
   wöchentlich und monatlich) und hat deshalb eine eigene Ansicht.
 
   ÄNDERUNGEN
+  v1.238 03.12.2026 Farbe und Bewegung, Etappe 1: Farben (Jean). Grün heißt
+                    jetzt „in Ordnung“: gedrückt ist „In Ordnung“ grün, ein
+                    Mangel rot; geprüfte Karten tragen ein grünes ✓, Mängel ein
+                    rotes ! und einen roten statt schwarzen Balken. Signale
+                    nach der Ampel: überfällig rot, heute fällig gelb, morgen
+                    ohne Ring. Rechts in den Zeilen von Heute und Anlagen steht
+                    eine Plakette („3 Tage“, „heute“, „morgen“), die kleine
+                    Zeile darunter wird dafür kürzer. Die Blätter bleiben
+                    schwarz-weiß.
   v1.237 03.12.2026 Feststellanlagen: derselbe Haken „Wartung durch Firma“ wie
                     beim Sprinkler (Jean), über der Liste der Türen, mit Tag
                     und – freiwillig – der Firma. Damit lässt sich abschließen
@@ -2670,6 +2679,13 @@
   --loeschen:#B3261E;             /* nur Löschen ist rot (v1.183) */
   --dringend:#C0392B;             /* zu spät, Warnung (v1.194: ein Rot mit Dunkelwert) */
   --bald:#C98A00;                 /* (v1.232, DS-6) kräftiger, hob sich auf Weiß kaum ab */
+  /* Farbe und Bewegung (v1.238, Jean): Grün heißt „in Ordnung / erledigt“,
+     dazu je ein Hauch als Grund. Weiße Schrift auf --gut und --dringend
+     erreicht 4,5 : 1. */
+  --gut:#2E7D4F;
+  --gut-hauch:#EAF4EE;
+  --mangel-hauch:#FBEDEB;
+  --auf-signal:#ffffff;
   --f-label:"Barlow Condensed","Avenir Next Condensed","Arial Narrow",sans-serif;
   --f-body:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   --pad:18px;
@@ -2697,6 +2713,10 @@ html.dunkel{
   --loeschen:#FF6B5E;
   --dringend:#FF5A4A;
   --bald:#F0B93A;
+  --gut:#5FBF86;
+  --gut-hauch:#14291D;
+  --mangel-hauch:#3A1714;
+  --auf-signal:#111111;            /* auf hellem Grün/Rot im Dunkeln dunkle Schrift */
   color-scheme:dark;
 }
 html.dunkel header{border-bottom:1px solid var(--line)}
@@ -2843,8 +2863,23 @@ html.dunkel .btn.primary.gefahr{color:#1a0503}   /* auf hellem Rot dunkle Schrif
 .btn.ring-rot,.btn.ring-gelb,.btn.ring-gruen,.btn.ring-heute{border-width:3px;padding:9px 12px}
 .btn.ring-rot{border-color:var(--dringend)}
 .btn.ring-gelb{border-color:var(--bald)}
-.btn.ring-heute{border-color:var(--ink)}
-.btn.ring-gruen{border-color:#4E9A2F}
+/* Signalfolge seit v1.238 (Jean, Ampel): überfällig rot, heute gelb,
+   angefangen gelb, morgen ohne Ring (nur die graue Plakette). */
+.btn.ring-heute{border-color:var(--bald)}
+.btn.ring-gruen{border-color:var(--gut)}
+/* Plakette rechts in der Zeile (v1.238): das Signal in Worten – auch ohne
+   Farbsinn und in der Sonne lesbar. */
+.plakette{flex:0 0 auto;font-size:13px;font-weight:600;line-height:1.5;border-radius:999px;padding:0 8px;
+  white-space:nowrap;font-variant-numeric:tabular-nums;background:var(--ok-bg);color:var(--ink-soft)}
+.plakette.rot{background:var(--dringend);color:var(--auf-signal)}
+.plakette.gelb{background:var(--bald);color:#111}
+/* Zustand am Namen einer Karte (v1.238): ✓ grün, ! rot. */
+.zz{display:inline-grid;place-items:center;width:18px;height:18px;flex:0 0 18px;border-radius:50%;
+  vertical-align:-3px;margin-right:6px;font-size:12px;font-weight:700;color:var(--auf-signal)}
+.zz.ok{background:var(--gut)}
+.zz.mangel{background:var(--dringend)}
+.zz svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+/* Gedrückte Zustandsknöpfe in ihrer Farbe (v1.238): grün bzw. rot statt schwarz. */
 /* Eine Aufgabe der Startseite: oben der Nachweis, darunter Stand und Frist
    in kleinerer Schrift, damit die Liste auch bei vielen Zeilen lesbar bleibt. */
 /* Hinweis im Rundgang auf einen noch offenen Mangel derselben Anlage. */
@@ -2982,7 +3017,8 @@ input.dat{flex:0 0 165px;width:165px;padding:8px 10px;font-size:16px}
 .pos .name.zu{cursor:pointer}
 /* Ohne Farbe braucht der Mangel ein deutliches Zeichen: ein breiter Balken an
    der linken Kante, den man auch aus der Entfernung sieht. */
-.pos.mangel{background:var(--surface);border-left:6px solid var(--ink);padding-left:10px}
+.pos.mangel{background:var(--surface);border-left:6px solid var(--dringend);padding-left:10px;
+  background-image:linear-gradient(90deg,var(--mangel-hauch),var(--surface) 55%)}   /* rot statt schwarz (v1.238) */
 /* Die Bezeichnung läuft als Überschrift über die ganze Karte, darunter die
    Bedienelemente nebeneinander. */
 .pos .name{font-weight:600;margin-bottom:8px}
@@ -3000,6 +3036,9 @@ input.dat{flex:0 0 165px;width:165px;padding:8px 10px;font-size:16px}
 }
 .pos .seg button:first-child,.stelle .seg button:first-child,.wichtig .seg button:first-child,.segfeld .seg button:first-child,.akkuReihe .seg button:first-child,.dauerWahl .seg button:first-child,.seg.arbArt button:first-child{border-left:0}
 .pos .seg button[aria-pressed="true"],.stelle .seg button[aria-pressed="true"],.wichtig .seg button[aria-pressed="true"],.segfeld .seg button[aria-pressed="true"],.akkuReihe .seg button[aria-pressed="true"],.dauerWahl .seg button[aria-pressed="true"],.seg.arbArt button[aria-pressed="true"]{background:var(--strong);color:var(--on-strong)}
+/* Gedrückte Zustandsknöpfe in ihrer Farbe (v1.238), nach der schwarzen Grundregel. */
+.pos .seg button.stOk[aria-pressed="true"],.pos .seg button[data-w="io"][aria-pressed="true"]{background:var(--gut);color:var(--auf-signal)}
+.pos .seg button.stMangel[aria-pressed="true"],.pos .seg button[data-w="mangel"][aria-pressed="true"]{background:var(--dringend);color:var(--auf-signal)}
 .pos .bem{margin-top:8px}
 /* Arbeitsmittel je Objekt (v1.101): eine zurückhaltende Zeile unten an der Karte. */
 .mittelZeile{display:block;width:100%;margin:8px 0 0;padding:4px 0;border:0;background:none;
@@ -4481,7 +4520,7 @@ html.dunkel{--leuchten:#4d4113}
 
 <script>
 'use strict';
-const VERSION = 'v1.237';
+const VERSION = 'v1.238';
 const BUILD   = VERSION + ' · 03.12.2026';
 /* Zahnrad wie im E-Assistenten: auf der Startseite trägt die Schaltfläche links
    das Symbol und führt in die Einstellungen, sonst den Pfeil zurück. */
@@ -7190,8 +7229,10 @@ function aufgaben(){
     const angefangen = a.aufg ? false : !!a.begonnen;
     /* Seit v1.194 (Prüfteam E3, Jean folgt dem Design): Rot heißt nur noch
        „zu spät“; heute Fälliges trägt einen ruhigen dunklen Ring. */
+    /* Seit v1.238 (Jean, Ampel): heute gelb (Klasse ring-heute), morgen ohne
+       Ring – nur angefangen oder mit laufender Vorbereitung bleibt gelb. */
     a.ring = a.tage === null || a.tage < 0 ? 'rot' : a.tage === 0 ? 'heute'
-           : (a.tage === 1 || angefangen || a.vorbAus) ? 'gelb' : '';
+           : (angefangen || a.vorbAus) ? 'gelb' : '';
     /* Überfällig bleibt überfällig, auch wenn die Aufgabe eingeplant ist. */
     if(!a.faellig || a.tage < 0){ Object.assign(a, {gruppe:'ueber', gNr:0, gTitel:'Überfällig'}); a.geplant = null; }
     else{
@@ -7281,11 +7322,24 @@ function aufgStand(a){
   return [n ? n.label + (a.anlage ? ' · ' + anlageName(a) : '') : '', ablaufListenText(a), aufgVorbText(a) || kurz(a.notiz)]
     .filter(Boolean).join(' · ');
 }
-const aufgabeKnopf = a =>
-  `<button class="btn aufgabe eintrag${a.ring ? ' ring-' + a.ring : ''}" ${a.rundgang ? 'data-rundgang="1"' : a.aufg ? `data-aufg="${esc(a.aufg)}"`
+/* Plakette zur Frist (v1.238): „3 Tage“ rot, „heute“ gelb, „morgen“ grau.
+   Steht sie da, entfällt dasselbe in der kleinen Zeile. */
+function plaketteVon(a){
+  if(!a || a.tage == null || a.vertretung) return null;
+  if(a.tage < 0) return {art:'rot', text:a.tage < -60 ? 'überfällig' : `${-a.tage} ${a.tage === -1 ? 'Tag' : 'Tage'}`};
+  if(a.tage === 0) return {art:'gelb', text:'heute'};
+  if(a.tage === 1) return {art:'', text:'morgen'};
+  return null;
+}
+const plaketteHtml = p => p ? `<span class="plakette${p.art ? ' ' + p.art : ''}">${esc(p.text)}</span>` : '';
+const aufgabeKnopf = a => {
+  const p = plaketteVon(a), fz = fristZeile(a);
+  const fzOhne = p && /überfällig|^fällig (heute|morgen)$|^fällig seit/.test(fz) ? '' : fz;
+  return `<button class="btn aufgabe eintrag${a.ring ? ' ring-' + a.ring : ''}" ${a.rundgang ? 'data-rundgang="1"' : a.aufg ? `data-aufg="${esc(a.aufg)}"`
     : `data-nw="${esc(a.k)}" data-ziel="${esc(a.ziel)}"`}${a.akku ? ' data-akku="1"' : ''}>`
-  + `<span class="etext">${esc(a.titel)}<small>${esc([a.stand, a.hinweis, fristZeile(a)].filter(Boolean).join(' · '))}</small>${
-      (e => e ? `<small>${esc(e)}</small>` : '')(erfFuerEintrag(a))}</span></button>`;
+  + `<span class="etext">${esc(a.titel)}<small>${esc([a.stand, a.hinweis, fzOhne].filter(Boolean).join(' · '))}</small>${
+      (e => e ? `<small>${esc(e)}</small>` : '')(erfFuerEintrag(a))}</span>${plaketteHtml(p)}</button>`;
+};
 
 /* Einen Nachweis öffnen – von der Aufgabenliste wie von „Alle Nachweise“ aus. */
 function nachweisOeffnen(k, ziel){
@@ -7762,17 +7816,17 @@ function renderRundgang(){
     const klasse = !z.status ? '' : mangel ? ' mangel' : ' fertig';
     if(z.status && !rgOffen.has(w))
       return `<div class="pos${klasse} kompakt" data-w="${esc(w)}">${typ}
-        <div class="name">${esc(o.id)}</div>${mangelHinweis(o.ort)}${stoerHinweis(o.ort)}
+        <div class="name">${zustandZeichen(n, z.status)}${esc(o.id)}</div>${mangelHinweis(o.ort)}${stoerHinweis(o.ort)}
         <div class="muted small">${esc(dText(z.datum))}${z.datum ? ' · ' : ''}${esc(z.status)}${z.bem ? ' · ' + esc(z.bem) : ''}</div>
       </div>`;
     return `<div class="pos${klasse}" data-w="${esc(w)}">${typ}
-      ${nameMitVerlauf(esc(o.id), z.status ? ' zu' : '')}${mangelHinweis(o.ort)}${stoerHinweis(o.ort)}
+      ${nameMitVerlauf(zustandZeichen(n, z.status) + esc(o.id), z.status ? ' zu' : '')}${mangelHinweis(o.ort)}${stoerHinweis(o.ort)}
       <div class="kopf">
         <input type="date" data-feld="datum" value="${esc(z.datum)}" aria-label="Datum">
         ${pfeile(w, !istOben)}
       </div>
       <div class="seg">${n.status.map(st =>
-        `<button type="button" data-status="${esc(st)}" aria-pressed="${z.status === st}" aria-label="${esc(st + ': ' + o.id)}">${esc(st)}</button>`).join('')}</div>
+        `<button type="button" class="${istMangel(n, st) ? 'stMangel' : 'stOk'}" data-status="${esc(st)}" aria-pressed="${z.status === st}" aria-label="${esc(st + ': ' + o.id)}">${esc(st)}</button>`).join('')}</div>
       ${z.status ? `<button type="button" class="linkKnopf" data-status="${esc(z.status)}">Zustand zurücksetzen</button>` : ''}
       <input class="bem" data-feld="bem" placeholder="${istMangel(n, z.status) ? 'Was ist defekt?' : 'Bemerkung'}" value="${esc(z.bem)}">
       ${vorschlagHtml(n, z.bem)}
@@ -12357,8 +12411,10 @@ function renderAlle(){
      Rot zum dunklen Ring. Grün (erledigt) bleibt. */
   const wieHeute = (k, r, akku) => {
     if(r === 'gruen') return r;
-    const l = liste.filter(x => x.k === k && !x.aufg && !!x.akku === !!akku && x.ring);
-    if(l.length) return l.map(x => x.ring).sort((x, y) => RANG[y] - RANG[x])[0];
+    /* Steht der Typ in der Liste, gilt deren Ring – auch keiner (v1.238:
+       „morgen“ trägt dort keinen Ring mehr, nur die Plakette). */
+    const l = liste.filter(x => x.k === k && !x.aufg && !!x.akku === !!akku && (x.ring || x.tage === 1));
+    if(l.length) return l.map(x => x.ring || '').sort((x, y) => RANG[y] - RANG[x])[0];
     return r === 'rot' ? 'heute' : r;
   };
   const knopf = (n, t) => {
@@ -12370,8 +12426,12 @@ function renderAlle(){
     const r = ak && RANG[ra] > RANG[r0] ? ra : r0;
     const stand = [n.art === 'sprinkler' ? 'Woche · Monat' : '', alleStand(n, liste),
                    ak ? 'Akkus: ' + akkuStand(n.k).replace(/^ · /, '') : ''].filter(Boolean).join(' · ');
+    /* Plakette wie auf Heute (v1.238): die dringendste Zeile dieses Typs. */
+    const e = liste.filter(x => x.k === n.k && !x.aufg && x.tage != null).sort((x, y) => x.tage - y.tage)[0];
+    const p = plaketteVon(e);
+    const stand2 = p ? stand.replace(/ · fällig (heute|morgen)\b|^fällig (heute|morgen)( · )?/g, '') : stand;
     return `<button class="btn eintrag${r ? ' ring-' + r : ''}" data-typ="${esc(n.k)}"><span class="etext">${esc(n.label)}${
-      stand ? `<small>${esc(stand)}</small>` : ''}</span></button>`;
+      stand2 ? `<small>${esc(stand2)}</small>` : ''}</span>${plaketteHtml(p)}</button>`;
   };
   const gruppen = [];
   TAKTE.forEach(([t, titel]) => {
@@ -12876,7 +12936,7 @@ function renderNachweis(){
        zwischen überblickbar und endlosem Blättern. */
     if(n.kompakt && z.status && !offenKarten.has(a))
       return `<div class="pos${klasse} kompakt" data-i="${i}">
-        <div class="name">${esc(a)}</div>${mangelHinweis(offen + '|' + a)}${stoerHinweis(offen + '|' + a)}
+        <div class="name">${zustandZeichen(n, z.status)}${esc(a)}</div>${mangelHinweis(offen + '|' + a)}${stoerHinweis(offen + '|' + a)}
         <div class="muted small">${esc(dText(z.datum))}${z.datum ? ' · ' : ''}${esc(z.status)}${
           z.bem ? ' · ' + esc(z.bem) : ''}</div>
       </div>`;
@@ -12885,13 +12945,13 @@ function renderNachweis(){
        Erdgeschoss, Gang neben Treppenhaus" in eine schmale Spalte und brach in
        viele kurze Zeilen um. */
     return `<div class="pos${klasse}" data-i="${i}">
-      ${nameMitVerlauf(esc(a), n.kompakt ? ' zu' : '')}${mangelHinweis(offen + '|' + a)}${stoerHinweis(offen + '|' + a)}
+      ${nameMitVerlauf(zustandZeichen(n, z.status) + esc(a), n.kompakt ? ' zu' : '')}${mangelHinweis(offen + '|' + a)}${stoerHinweis(offen + '|' + a)}
       <div class="kopf">
         <input type="date" data-feld="datum" value="${esc(z.datum)}" aria-label="Datum">
         ${pfeile}
       </div>
       <div class="seg">${n.status.map(s =>
-        `<button type="button" data-status="${esc(s)}" aria-pressed="${z.status === s}" aria-label="${esc(s + ': ' + a)}">${esc(s)}</button>`).join('')}</div>
+        `<button type="button" class="${istMangel(n, s) ? 'stMangel' : 'stOk'}" data-status="${esc(s)}" aria-pressed="${z.status === s}" aria-label="${esc(s + ': ' + a)}">${esc(s)}</button>`).join('')}</div>
       ${z.status ? `<button type="button" class="linkKnopf" data-status="${esc(z.status)}">Zustand zurücksetzen</button>` : ''}
       <input class="bem" data-feld="bem" placeholder="${istMangel(n, z.status) ? 'Was ist defekt?' : 'Bemerkung'}" value="${esc(z.bem)}">
       ${vorschlagHtml(n, z.bem)}
@@ -21141,6 +21201,10 @@ function reihenKnopfVerdrahten(neu, wo){
 }
 /* Titelzeile einer Karte mit „Verlauf“ rechts. Der Text kommt fertig
    maskiert herein. */
+/* Zeichen vor dem Namen einer bewerteten Karte (v1.238): ✓ grün, ! rot. */
+const ZZ_HAKEN = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3L13 5" pathLength="20"/></svg>';
+const zustandZeichen = (n, st) => !st ? '' : istMangel(n, st)
+  ? '<span class="zz mangel" aria-hidden="true">!</span>' : `<span class="zz ok" aria-hidden="true">${ZZ_HAKEN}</span>`;
 const nameMitVerlauf = (html, zusatz = '') =>
   `<div class="name mitVerlauf${zusatz}"><span>${html}</span>`
   + `<button type="button" class="verlaufKnopf" data-verlauf="1">${UHR_SVG}<span>Verlauf</span></button></div>`;
