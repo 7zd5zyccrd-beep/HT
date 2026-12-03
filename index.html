@@ -10,6 +10,17 @@
   wöchentlich und monatlich) und hat deshalb eine eigene Ansicht.
 
   ÄNDERUNGEN
+  v1.240 03.12.2026 Farbe und Bewegung, Etappe 3: Abschlüsse. Kommt man von einer
+                    eben erledigten Aufgabe zurück auf Heute oder in den
+                    Kalender, steht ihre Zeile noch einen Augenblick mit grünem
+                    Ring da, ein ✓ zeichnet sich, dann rücken die übrigen weich
+                    nach. Nach dem Ausgeben erscheint statt des kleinen Bands
+                    eine Karte mit großem grünem Haken – „Blatt ausgegeben“,
+                    Typ und Zeitraum, dazu wie viele Mängel als Aufgaben
+                    angelegt wurden; nach 1,5 s geht es weiter, ein Tipp
+                    schließt sofort, die Frage nach der Dauer kommt danach. Ist
+                    an einem Arbeitstag alles für heute erledigt, steht unter
+                    „Heute“ ein grünes „Für heute alles erledigt“.
   v1.239 03.12.2026 Farbe und Bewegung, Etappe 2: Abhaken. Ein Tipp auf „In
                     Ordnung“ oder „Mangel“ füllt den Knopf von der Tippstelle
                     aus grün bzw. rot, das ✓ am Namen zeichnet sich, das !
@@ -3392,6 +3403,15 @@ header .back[hidden]{display:none}
    weniger Polster, damit „Nachweis ausgeben“ auch auf schmalen Telefonen in
    eine Zeile passt. */
 .actionbar .barHinweis{margin:0 0 8px;text-align:center}
+/* Abschlüsse (v1.240). */
+.btn.eintrag.geist{pointer-events:none}
+.heuteFertig{display:flex;align-items:center;gap:2px;color:var(--gut);font-weight:600;font-size:15px;margin:2px 0 4px}
+#fertigKarte{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:24px;background:rgba(0,0,0,.12)}
+#fertigKarte .fkBox{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:22px 26px;text-align:center;
+  min-width:220px;max-width:340px;box-shadow:0 10px 32px rgba(0,0,0,.18)}
+#fertigKarte .fkHaken{width:64px;height:64px;margin:0 auto 10px;border-radius:50%;background:var(--gut-hauch);display:grid;place-items:center}
+#fertigKarte .fkHaken svg{width:38px;height:38px;fill:none;stroke:var(--gut);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:40}
+#fertigKarte b{display:block;font-size:18px;margin-bottom:4px}
 /* Fortschritt der Kontrolle (v1.239). */
 .actionbar .fort{margin:0 0 8px}
 .fortZeile{display:flex;font-size:14px;color:var(--ink-soft);margin-bottom:4px;font-variant-numeric:tabular-nums}
@@ -4544,7 +4564,7 @@ html.dunkel{--leuchten:#4d4113}
 
 <script>
 'use strict';
-const VERSION = 'v1.239';
+const VERSION = 'v1.240';
 const BUILD   = VERSION + ' · 03.12.2026';
 /* Zahnrad wie im E-Assistenten: auf der Startseite trägt die Schaltfläche links
    das Symbol und führt in die Einstellungen, sonst den Pfeil zurück. */
@@ -6297,6 +6317,71 @@ function homeSchl(el){
   return null;
 }
 const HOME_SEL = '.eyebrow, .hzeile, .card.vorschlaege, .btn.eintrag[data-aufg], .btn.eintrag[data-nw]';
+/* Erledigt (v1.240, Farbe und Bewegung Etappe 3): kommt man von einer eben
+   erledigten Aufgabe zurück auf Heute oder in den Kalender, steht ihre Zeile
+   noch einen Augenblick da – Ring grün, ✓ zeichnet sich –, dann rücken die
+   übrigen weich nach. Die alte Zeile wird vor dem Neuaufbau abgeschrieben. */
+let geistVor = null;
+let heuteAusgegeben = '';   // Tag der letzten Ausgabe in dieser Sitzung (für „Für heute alles erledigt“)
+function geistAnfang(box){
+  const v = geistVor;
+  if(!v || Date.now() > v.bis || !['home', 'wplan'].includes(current) || !box) return null;
+  geistVor = null;
+  const alt = box.querySelector(`.btn.eintrag[data-aufg="${CSS.escape(v.id)}"]`);
+  if(!alt || !bewegungAn()) return null;
+  const nach = el => { for(let x = el.nextElementSibling; x; x = x.nextElementSibling){ const k = x.matches(HOME_SEL) ? homeSchl(x) : null; if(k) return k; } return null; };
+  return {html:alt.outerHTML, nachKey:nach(alt)};
+}
+function geistEnde(box, g){
+  if(!g || !box) return;
+  const ziel = g.nachKey && [...box.querySelectorAll(HOME_SEL)].find(x => homeSchl(x) === g.nachKey);
+  if(!ziel) return;
+  const t = document.createElement('div'); t.innerHTML = g.html;
+  const z = t.firstElementChild; if(!z) return;
+  z.removeAttribute('data-aufg'); z.classList.remove('ring-rot', 'ring-heute', 'ring-gelb', 'leuchtet');
+  z.classList.add('ring-gruen', 'geist'); z.setAttribute('aria-hidden', 'true'); z.tabIndex = -1;
+  const pl = z.querySelector('.plakette'); if(pl) pl.remove();
+  const et = z.querySelector('.etext'); if(et) et.insertAdjacentHTML('afterbegin', `<span class="zz ok">${ZZ_HAKEN}</span>`);
+  ziel.before(z);
+  const p = z.querySelector('.zz path');
+  if(p) bewegen(p, [{strokeDasharray:'20', strokeDashoffset:20}, {strokeDasharray:'20', strokeDashoffset:0}], 300, 'ease-out');
+  bewegen(z.querySelector('.zz'), [{transform:'scale(.3)'}, {transform:'scale(1.15)', offset:.6}, {transform:'scale(1)'}], 280, KURVE.raus);
+  setTimeout(() => {
+    if(!z.isConnected) return;
+    const a = bewegen(z, [{opacity:1}, {opacity:0}], 160, KURVE.rein);
+    const weg = () => { if(!z.isConnected) return; const spielen = weichMerken(box, HOME_SEL, homeSchl); z.remove(); spielen(); };
+    if(a) a.onfinish = weg; else weg();
+    setTimeout(weg, 400);
+  }, 520);
+}
+/* Die große Bestätigung nach dem Ausgeben (v1.240): eine Karte mit einem
+   Haken, der sich zeichnet; nach 1,5 s weg, ein Tipp schließt sofort. Ohne
+   Bewegung steht sie einfach da. */
+function fertigKarte(titel, zeilen){
+  const alt = $('#fertigKarte'); if(alt) alt.remove();
+  const k = document.createElement('div');
+  k.id = 'fertigKarte'; k.setAttribute('role', 'status');
+  k.innerHTML = `<div class="fkBox"><div class="fkHaken"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M10 21l7 7 14-15" pathLength="40"/></svg></div>
+    <b>${esc(titel)}</b>${zeilen.filter(Boolean).map(z => `<div class="muted small">${esc(z)}</div>`).join('')}</div>`;
+  document.body.appendChild(k);
+  const p = k.querySelector('path');
+  if(bewegungAn()){
+    bewegen(k.querySelector('.fkBox'), [{opacity:0, transform:'scale(.94)'}, {opacity:1, transform:'none'}], 220, KURVE.raus);
+    p.style.strokeDashoffset = '40';
+    const a = bewegen(p, [{strokeDashoffset:40}, {strokeDashoffset:0}], 450, 'cubic-bezier(.2,.8,.2,1)');
+    if(a) a.onfinish = () => { p.style.strokeDashoffset = '0'; };
+    setTimeout(() => { p.style.strokeDashoffset = '0'; }, 700);
+  }
+  let zu = false;
+  const schliessen = () => {
+    if(zu) return; zu = true;
+    const a = bewegen(k, [{opacity:1}, {opacity:0}], 180, KURVE.rein);
+    if(a) a.onfinish = () => k.remove(); else k.remove();
+    setTimeout(() => k.remove(), 400);
+  };
+  k.onclick = schliessen;
+  setTimeout(schliessen, 1500);
+}
 function homeWeichAnfang(box){
   const v = weichVor;
   if(!v || Date.now() > v.bis || v.seite !== current || !['home', 'wplan'].includes(current)) return null;   // Kalender seit v1.229
@@ -7460,8 +7545,12 @@ function heuteZeile(liste){
                         : (frei.ab && frei.ab.text) || 'Abwesend')
     : 'Heute ' + freiText(vorziehenRechnen(liste).frei);
   const cap = frei ? 0 : tagKap(h0), anteil = cap ? Math.min(100, Math.round(min / cap * 100)) : 0;
-  return `<button type="button" class="heuteZeile" data-wplan="1">${
-    esc([teile.length ? teile.join(' · ') : 'Nichts für heute', rest].join(' · '))} · Kalender ›</button>${
+  /* Für heute alles erledigt (v1.240): nur an einem Arbeitstag, an dem schon
+     etwas getan wurde – ein leerer Tag ist kein Erfolg. */
+  const geschafft = !frei && !auf.length && (heuteAusgegeben === iso || AUFG.some(a => a.erledigt === iso));
+  return (geschafft ? `<div class="heuteFertig"><span class="zz ok" aria-hidden="true">${ZZ_HAKEN}</span>Für heute alles erledigt</div>` : '')
+    + `<button type="button" class="heuteZeile" data-wplan="1">${
+    esc([teile.length ? teile.join(' · ') : geschafft ? '' : 'Nichts für heute', rest].filter(Boolean).join(' · '))} · Kalender ›</button>${
     cap ? `<div class="planBalken" style="margin:2px 0 10px"><span style="width:${anteil}%"></span></div>` : ''}`;
 }
 function renderHome(){
@@ -7470,6 +7559,7 @@ function renderHome(){
      und tut nichts Neues (v1.225). */
   if(current === 'home') clearTimeout(listeUhr);
   const weich = homeWeichAnfang($('#homeListe'));
+  const geist = geistAnfang($('#homeListe'));     // (v1.240)
   sprWocheNachholen();
   /* Von hier aus (Suche) geöffnete Grundrisse und Verläufe merken sich eine
      Lage für die Rückkehr, die auf der Startseite niemand braucht – sie darf
@@ -7550,6 +7640,7 @@ function renderHome(){
     + vorschlaegeKarte(hinweise, gelegenheiten(liste), liste) + inhalt
     + matStartHtml();
   homeWeichEnde($('#homeListe'), weich);
+  geistEnde($('#homeListe'), geist);
   if($('#homeTypNeu')) $('#homeTypNeu').onclick = typWahl;   // (v1.231)
   knoepfeVerdrahten($('#homeListe'));
   matStartVerdrahten();
@@ -9935,6 +10026,7 @@ function renderAufgabe(){
     if(current === 'home') renderHome();
   });
   const erledigenMit = j => {
+    geistVor = {id:a.id, bis:Date.now() + 4000};    // Zeile zeigt sich zurück auf Heute noch erledigt (v1.240)
     const vorher = JSON.parse(JSON.stringify(a));   // für Abbrechen im Fenster „Weiter“ (v1.165)
     const vorIds = new Set(AUFG.map(x => x.id));
     a.erledigt = [$('#erlDatum').value || heute(), heute()].sort()[0];   // nicht in der Zukunft (v1.231, AU-10)
@@ -11982,6 +12074,7 @@ function renderWochenplan(){
   const box = $('#wplanBox');
   if(!box) return;
   const weich = homeWeichAnfang(box);   // wie auf Heute (v1.229)
+  const geist = geistAnfang(box);       // (v1.240)
   const liste = aufgaben();
   const {tage, uebrig} = wochenplanRechnen(liste);
   /* Heute (v1.192, Prüfteam): Fälliges oben, was der Plan nur vorzieht,
@@ -12049,6 +12142,7 @@ function renderWochenplan(){
        <button class="btn eintrag" data-abw="1"><span class="etext mehrZeile"><span>Abwesenheiten</span>${
         abwKommend().length ? `<span class="zahl">${abwKommend().length} geplant</span>` : ''}</span></button></div>`;
   homeWeichEnde(box, weich);
+  geistEnde(box, geist);
   knoepfeVerdrahten(box);
   box.querySelector('[data-termine]').onclick = () => go('termine');
   box.querySelector('[data-abw]').onclick = () => { setOeffnen('abwesend', 'abw'); abwAbschnitt(); };
@@ -22070,7 +22164,10 @@ async function ausgebenLauf(){
   EXP[kAus] = zeitraum;
   saveExp();
   buchSchreiben(kAus, d0, EXP[kAus]);
+  const vorMaengel = AUFG.filter(x => x.art === 'mangel').length;
   maengelUebernehmen(kAus, d0, EXP[kAus]);
+  const neueMaengel = AUFG.filter(x => x.art === 'mangel').length - vorMaengel;
+  heuteAusgegeben = heute();
   /* Nach der Ausgabe steht der Nachweis wieder leer bereit – die nächste Runde
      beginnt von vorn. */
   delete DAT[kAus];
@@ -22080,7 +22177,9 @@ async function ausgebenLauf(){
      steht danach wieder die Typseite da – mit dem neuen Stand. */
   if(stack.includes('typseite') && typK === kAus){ stack = ['alle']; go('typseite', false); }
   else { stack = []; go('home', false); }
-  if(histOk){ toastFertig('Blatt ausgegeben'); blattFrisch = Date.now(); }   // (v1.227)
+  /* Die große Bestätigung (v1.240) statt des kleinen Bands. */
+  if(histOk){ fertigKarte('Blatt ausgegeben', [`${n.label.split(' / ')[0]} · ${zeitraumVoll(zeitraum)}`,
+    neueMaengel ? `${neueMaengel} ${neueMaengel === 1 ? 'Mangel' : 'Mängel'} als Aufgabe angelegt` : '']); blattFrisch = Date.now(); }
   else toast('Ausgegeben – Blatt nicht in der App gespeichert');
   /* Nach Dauer und Utensilien fragen (v1.61), vorbelegt mit der gemessenen Zeit
      aus dem Tätigkeitsbuch. Der Sprinkler fragt schon je Kontrollgang. */
@@ -22092,7 +22191,7 @@ async function ausgebenLauf(){
        gleich die nächste Kontrolle begann, bekam die Frage darübergelegt. */
     const ziel = current;
     setTimeout(() => { if(current === ziel && $('#dlg').hidden)
-      taetFragen({key:'nw:' + kAus, name:n.label, zr:zeitraum, gemessen:b ? +b.minuten || 0 : 0}); }, 900);
+      taetFragen({key:'nw:' + kAus, name:n.label, zr:zeitraum, gemessen:b ? +b.minuten || 0 : 0}); }, 1700);   // nach der Abschlusskarte (v1.240)
   }
 }
 
