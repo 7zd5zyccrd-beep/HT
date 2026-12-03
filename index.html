@@ -10,6 +10,20 @@
   wöchentlich und monatlich) und hat deshalb eine eigene Ansicht.
 
   ÄNDERUNGEN
+  v1.233 03.12.2026 Große Prüfung, Nachprüfung der Stufen 1–3. Ein Anlagentyp
+                    lässt sich jetzt aus der Suche öffnen (und steht danach
+                    unter „Zuletzt geöffnet“). Wurde der Abstand eines eigenen
+                    Typs geändert, gilt die laufende Kontrolle nicht mehr
+                    fälschlich als ausgegeben. Liegt die letzte Woche des
+                    Monats ganz im Urlaub, lässt sich der Sprinkler vorher
+                    ausgeben. Eine Sonntagsfrist steht am Samstag unter
+                    „Heute“ statt unter „Überfällig“. Escape im Fenster „keine
+                    gültige Zahl“ räumt richtig auf; der Tastaturfokus ist auch
+                    im Dunkeln in der Kopfleiste zu sehen. Ältere Drücke wie
+                    „4,5 bar“ gelten weiter, „|“ im Ort eines Zählers verschiebt
+                    nichts. Blätter aus fremden Sicherungen werden gründlicher
+                    entschärft. Zwei gleiche Abläufe ohne Objekt verdrängen
+                    ihre Wiederholung nicht mehr gegenseitig.
   v1.232 02.12.2026 Große Prüfung, Stufe 3: Gestaltung. Auf schmalen iPhones
                     (320 px) ragen „Grundriss“ und „Für alle eintragen“ nicht
                     mehr über den Rand, die Seite rollt nicht mehr seitwärts.
@@ -2872,7 +2886,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{
 /* Fokus in der Kopfleiste hell (v1.232, DS-2): schwarz auf schwarz war er
    unsichtbar. Im Inhalt mit Abstand, damit er nicht wie der Ring „heute
    fällig“ aussieht. */
-header button:focus-visible{outline-color:var(--on-strong)}
+header button:focus-visible{outline-color:#fff}   /* die Leiste ist auch im Dunkeln schwarz (v1.233, CD-6) */
 .btn:focus-visible{outline-offset:3px;outline-style:dashed}
 .row{display:flex;gap:8px}
 .row[hidden]{display:none}
@@ -4430,8 +4444,8 @@ html.dunkel{--leuchten:#4d4113}
 
 <script>
 'use strict';
-const VERSION = 'v1.232';
-const BUILD   = VERSION + ' · 02.12.2026';
+const VERSION = 'v1.233';
+const BUILD   = VERSION + ' · 03.12.2026';
 /* Zahnrad wie im E-Assistenten: auf der Startseite trägt die Schaltfläche links
    das Symbol und führt in die Einstellungen, sonst den Pfeil zurück. */
 /* Zwei gestapelte Ebenen. Die Zeichnung ist bewusst so gelegt, dass sie das
@@ -4989,7 +5003,7 @@ const teilCfg = k => {
 const istBar = p => /\(bar\)\s*$/i.test(p);
 /* Ein Druck muss eine Zahl sein (v1.230, KO-4): „abc“ zählte als erfasst und
    kam so aufs unterschriebene Blatt. */
-const barOk = v => { v = String(v ?? '').trim(); return v !== '' && /^[+-]?[\d\s.,]+$/.test(v) && /\d/.test(v); };
+const barOk = v => { v = String(v ?? '').trim().replace(/\s*bar$/i, ''); return v !== '' && /^[+-]?[\d\s.,]+$/.test(v) && /\d/.test(v); };   // „4,5 bar“ von früher gilt (v1.233)
 
 /* --- Zählstellen -----------------------------------------------------------
    Aus "Partei | Medium | Nummer | Ort | Einheit" wird ein Satz Felder. Der
@@ -5384,11 +5398,15 @@ function alleDaten(k){
    Prüfteam KO-1: sonst entstand ein zweites Blatt für denselben Monat, und im
    nächsten war die Kontrolle trotzdem fällig). Sprinkler und Zähler rechnen
    weiter für sich. */
+/* Ist Zeitraum z gleich ref oder später? Nur bei gleicher Art („2026-12“ mit
+   „2027-01“); nach geänderten Abständen gilt nur Gleichheit (v1.233, Prüfteam
+   CD-2: „2026-Q4“ >= „2026-12“ war als Text wahr). */
+const zrAb = (z, ref) => !!z && !!ref && (z.replace(/\d/g, '') === ref.replace(/\d/g, '') ? z >= ref : z === ref);
 function rundenBeginn(k){
   const t = alleDaten(k).sort().shift() || '', n = NW(k);
   if(!t || !n || n.art) return t;
   const takt = taktVon(n), z = expZr(k, takt);
-  return z && zrVon(takt, t) <= z ? tagPlus(isoTag(zeitraumEnde(z)), 1) : t;
+  return zrAb(z, zrVon(takt, t)) ? tagPlus(isoTag(zeitraumEnde(z)), 1) : t;
 }
 function monatText(k){
   const t = rundenBeginn(k);
@@ -5687,7 +5705,7 @@ function ring(n, takt){
   /* Eigene Kontrollen und die Vorlagen: nach ihrem Abstand (v1.148). */
   if(n.art !== 'medien'){
     const t = taktVon(n);
-    if(expZr(n.k, t) >= jetztZeitraum(t)) return 'gruen';   // >= : auch vorab ausgegeben (v1.231)
+    if(zrAb(expZr(n.k, t), jetztZeitraum(t))) return 'gruen';   // auch vorab ausgegeben (v1.231)
     if(begonnen(n)) return rundeUeberfaellig(n) ? 'rot' : 'gelb';
     return restZr(t, jetzt) <= TAKT_ROT[t] ? 'rot' : '';
   }
@@ -6285,7 +6303,9 @@ function frage(titel, text, jaText, aufJa){
 document.addEventListener('keydown', e => {
   if(e.key !== 'Escape' || $('#dlg').hidden) return;
   const nein = $('#dlgNein'), ab = $('#dlgListe [data-ab]');
-  if(!$('#dlgKnoepfe').hidden && !nein.hidden) nein.click(); else if(ab) ab.click(); else $('#dlg').hidden = true;
+  /* Nur ein Knopf (Hinweis, „Korrigieren“): der gilt – sonst blieb dessen
+     Aufräumen aus (v1.233, CD-5). */
+  if(!$('#dlgKnoepfe').hidden) (nein.hidden ? $('#dlgJa') : nein).click(); else if(ab) ab.click(); else $('#dlg').hidden = true;
 });
 /* Nur ein Hinweis, nichts zu entscheiden: ein Knopf. */
 function hinweis(titel, text){
@@ -6981,7 +7001,7 @@ function aufgaben(){
     const quartal = n.art === 'medien', takt = taktVon(n);
     if(!hatEintraege(n, takt)) return;
     /* Erledigt heißt wie beim grünen Ring: der laufende Zeitraum ist ausgegeben. */
-    if(expZr(n.k, takt) >= jetztZeitraum(takt)) return;      // (v1.231) auch vorab ausgegeben
+    if(zrAb(expZr(n.k, takt), jetztZeitraum(takt))) return;      // (v1.231) auch vorab ausgegeben
     const runde = rundeVon(n), los = begonnen(n);
     const ueber = runde < jetztZeitraum(takt);
     let stand;
@@ -7071,7 +7091,9 @@ function aufgaben(){
       a.original = a.faellig;
       if(w.tag){
         if(w.ab){ a.ab = w.ab; a.hinweis = `${w.ab.text || 'Abwesenheit'} ab ${ttmm(alsDatum(w.ab.von))}`; }
-        a.faellig = w.tag;
+        /* Nicht in die Vergangenheit: eine Sonntagsfrist ist am Samstag „heute“,
+           nicht überfällig (v1.233, Prüfteam CD-7/AU-5). */
+        a.faellig = w.tag < heute0 && a.original >= heute0 ? heute0 : w.tag;
       }else{ a.ab = w.ab; a.vertretung = true; a.hinweis = 'Vertretung klären'; }
     }
     a.tage = a.faellig ? Math.round((a.faellig - heute0) / TAG_MS) : null;
@@ -7152,10 +7174,6 @@ function fristText0(a){
     return `Zeitraum bis ${ttmm(a.faellig)}${jahrVon(a.faellig)} · ${a.tage} Tage`;
   }
   if(a.tage < -60) return `fällig seit ${monatKurz(`${a.faellig.getFullYear()}-${String(a.faellig.getMonth() + 1).padStart(2, '0')}`)}`;
-  /* Vorgezogen auf den Arbeitstag davor, die Frist selbst kommt aber noch
-     (Sonntagsfrist am Samstag): nicht „überfällig“ (v1.231, Prüfteam AU-5). */
-  if(a.tage < 0 && a.original && a.original >= tagAnfang(new Date()))
-    return `fällig war ${WOCHENTAG[a.faellig.getDay()]} ${ttmm(a.faellig)} (Frist ${WOCHENTAG[a.original.getDay()]} ${ttmm(a.original)})`;
   if(a.tage < 0)   return `${-a.tage} ${a.tage === -1 ? 'Tag' : 'Tage'} überfällig`;
   if(a.tage === 0) return 'fällig heute';
   if(a.tage === 1) return 'fällig morgen';
@@ -7510,7 +7528,7 @@ function rundgangTeile(){
       teile.push({k, n, objekte:rgEigene(k).map(o => Object.assign(o,
         {offen:!d || String((d.stand || {})[o.id] ?? '').trim() === '' || unbestaetigt(d, o.id)}))});
     }else{
-      if(expZr(k, taktVon(n)) >= jetztZeitraum(taktVon(n))) return;
+      if(zrAb(expZr(k, taktVon(n)), jetztZeitraum(taktVon(n)))) return;
       teile.push({k, n, objekte:rgEigene(k).map(o => Object.assign(o,
         {offen:!(d && d.zeilen && d.zeilen[o.id] && d.zeilen[o.id].status)}))});
     }
@@ -8713,8 +8731,8 @@ function planWiederholen(a){
   const s = p.stufen[0], n = Math.round(+p.wdh.n);
   /* Steht der Anfang schon offen da – etwa aus der Wiederholung der Aufgabe
      selbst –, nicht noch einmal (v1.230, Prüfteam AU-3: doppelte Prüfung). */
-  if(AUFG.some(x => x !== a && !x.erledigt && x.plan === p.id && x.stufe === s.id
-     && (x.k || '') === (a.k || '') && (x.anlage || '') === (a.anlage || ''))) return '';
+  if(AUFG.some(x => x !== a && !x.erledigt && x.wdh && x.plan === p.id && x.stufe === s.id
+     && (x.k || '') === (a.k || '') && (x.anlage || '') === (a.anlage || ''))) return '';   // nur die eigene Wiederholung (v1.233, CD-9)
   const frist = zielDatum(a.erledigt || heute(), p.wdh.einh === 'monate' ? {monate:n} : {tage:p.wdh.einh === 'wochen' ? n * 7 : n});
   const neu = {id:neueId(), art:'eigen', quelle:'', k:a.k || '', anlage:a.anlage || '', anlageText:a.anlageText || '',
     punkt:'', titel:s.titel || 'Aufgabe', text:'', notiz:s.notiz || '', zeitraum:'', festgestellt:'',
@@ -16714,7 +16732,7 @@ function stellenZeichnen(mitNeuer){
     /* „;“ trennt die Angaben in der gespeicherten Zeile – in einem Feld wird
        es zum Komma (v1.230, DR-7: „Keller; HV links“ verschob sonst die Einheit). */
     const zeileBauen = () => ['partei', 'medium', 'nr', 'ort', 'einheit']
-      .map(f => (feld(f).value || '').replace(/;/g, ',').trim()).join(' ; ');
+      .map(f => (feld(f).value || '').replace(/[;|]/g, ',').trim()).join(' ; ');   // auch „|“ (v1.233, CD-8)
     const gibtEs = (key, ohne) => t.stellen.some((s, j) => j !== ohne && stelleLesen(s).key === key);
     const sichern = () => {
       const zeile = zeileBauen(), jetzt = stelleLesen(zeile);
@@ -20489,7 +20507,9 @@ function blattAusHistorie(e){
   wrap.innerHTML = '';
   const traeger = document.createElement('div');
   wrap.appendChild(traeger);
-  const stil = m[1].replace(/:root/g, ':host')
+  /* Im Stil hat „<“ nichts zu suchen – darüber ließ sich der Stil-Block
+     verlassen (v1.233, Prüfteam CD-4). */
+  const stil = m[1].replace(/</g, '').replace(/:root/g, ':host')
     + '\n.paper + .paper{margin-top:12px}';
   const koerper = blattEntschaerfen(m[2]);
   if(traeger.attachShadow) traeger.attachShadow({mode:'open'}).innerHTML = `<style>${stil}</style>${koerper}`;
@@ -20502,7 +20522,8 @@ function blattAusHistorie(e){
    untätig, dort läuft nichts. */
 function blattEntschaerfen(html){
   const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
-  doc.querySelectorAll('script, iframe, object, embed, frame, frameset, base, meta, link, form').forEach(el => el.remove());
+  doc.querySelectorAll('script, iframe, object, embed, frame, frameset, base, meta, link, form, style, '
+    + 'animate, set, animateMotion, animateTransform, foreignObject, use').forEach(el => el.remove());   // SVG-Bewegung konnte href setzen (v1.233, CD-4)
   doc.querySelectorAll('*').forEach(el => [...el.attributes].forEach(a => {
     const v = a.value.trim(), n = a.name.toLowerCase();
     if(n.startsWith('on') || n === 'srcset' || n === 'action' || n === 'formaction'
@@ -20931,7 +20952,7 @@ function abschlussStand(k){
     const ab = sprAusgabeAb(n);
     hinweis = !d.woch.length ? 'Noch kein wöchentlicher Kontrollgang.' : !d.mon.length ? 'Die monatliche Kontrolle fehlt.'
       : !voll ? 'Noch nicht alle Punkte erfasst.'
-      : ab ? `Bis Monatsende stehen noch Kontrollgänge an – ausgeben ab ${WOCHENTAG[ab.getDay()]} ${ttmm(ab)}.`
+      : ab ? `Bis Monatsende stehen noch Kontrollgänge an – ausgeben ab ${WOCHENTAG[ab.getDay()]} ${ttmm(ab)}`
       : 'Alle Kontrollgänge sind vollständig.';
     if(ab){
       [['woch', t.woch], ['mon', t.mon]].forEach(([art, punkte]) => (d[art] || []).forEach(g => punkte.forEach((pk, i) => {
@@ -21291,7 +21312,7 @@ function suchSeiten(frage){
   if(!woerter.length) return [];
   /* Dazu die Seiten der Anlagentypen (v1.231, Prüfteam NV-5: „Sprinkler“
      fand gar nichts, die Typseite mit „Kontrolle beginnen“ nie). */
-  const typen = TYPEN_AKTIV.map(n => ({titel:n.label, wo:'Anlagen', woerter:'anlagentyp typ kontrolle prüfung objekte',
+  const typen = TYPEN_AKTIV.map(n => ({titel:n.label, wo:'Anlagen', typ:n.k, woerter:'anlagentyp typ kontrolle prüfung objekte',
     tu:() => typSeiteOeffnen(n.k)}));
   return typen.concat(SEITEN).filter(x => woerter.every(w => wortIn(w, x.titel + ' ' + x.woerter)));
 }
@@ -21453,7 +21474,7 @@ function ausgegebenJetzt(n){
   if(!n || n.art === 'fremd' || n.art === 'bestand') return '';
   const z = n.art === 'medien' ? expQuartal(n.k) : n.art === 'sprinkler' ? expMonat(n.k) : expZr(n.k, taktVon(n));
   const jetzt = n.art === 'medien' ? jetztZeitraum(true) : n.art === 'sprinkler' ? jetztZeitraum('monat') : jetztZeitraum(taktVon(n));
-  return z && z >= jetzt ? z : '';                          // (v1.231) auch vorab
+  return zrAb(z, jetzt) ? z : '';                          // (v1.231) auch vorab
 }
 /* Der Akku steht mit in der Zeile des Objekts (v1.210) – auf der Typseite
    und in der Suche, seit es die Sammelseite nicht mehr gibt. */
@@ -21494,7 +21515,8 @@ function suchZuletzt(){
     if(e.art === 'obj'){ const o = suchObjekte().find(x => x.k === e.k && x.id === e.id); if(o) raus.push({e, titel:o.titel, zeile:[NW(o.k).label, suchStand(o)].filter(Boolean).join(' · '), tu:() => verlaufOeffnen(o.k, o.id, o.titel)}); }
     else if(e.art === 'aufg'){ const a = AUFG.find(x => x.id === e.id); if(a) raus.push({e, titel:aufgTitel(a), zeile:a.erledigt ? 'erledigt am ' + dText(a.erledigt) : suchAufgStand(a), tu:() => aufgabeOeffnen(a.id)}); }
     else if(e.art === 'termin'){ const t = TERM.find(x => x.id === e.id); if(t){ const o = terminNaechstes(t); raus.push({e, titel:t.titel || 'Termin', zeile:o ? terminZeitText(o, true) : 'vorbei · ' + dText(t.von), tu:() => terminOeffnen(t.id)}); } }
-    else if(e.art === 'seite'){ const x = SEITEN.find(y => y.titel === e.id); if(x) raus.push({e, titel:x.titel, zeile:x.wo, tu:() => x.tu()}); }
+    else if(e.art === 'seite'){ const x = e.k ? (aktiv(e.k) ? {titel:NW(e.k).label, wo:'Anlagen', tu:() => typSeiteOeffnen(e.k)} : null)   // Typseite (v1.233)
+      : SEITEN.find(y => y.titel === e.id); if(x) raus.push({e, titel:x.titel, zeile:x.wo, tu:() => x.tu()}); }
     else if(e.art === 'liste') raus.push({e, titel:e.titel, zeile:'Liste', tu:() => setOeffnen(e.id, '')});
     else if(e.art === 'plan') raus.push({e, titel:e.titel, zeile:'Grundriss', tu:() => { planListe = suchPlanListe.map(x => x.p); planZeigen(e.id, null); }});
   });
@@ -21553,11 +21575,11 @@ function renderSuche(){
         r.liste.map((t, i) => t.k !== n.k ? '' : knopf(`data-t="${i}"`, t.titel, suchStand(t))).filter(Boolean))).join('')
   + gruppe('listen', 'Listen', r.listen.map(x => knopf(`data-liste="${esc(x.art)}" data-ltitel="${esc(x.titel)}"`, x.titel, x.zeile)))
   + gruppe('plaene', 'Grundrisse', r.plaene.map(x => knopf(`data-plan="${esc(x.id)}" data-ptitel="${esc(x.titel)}"`, x.titel, x.zeile)))
-  + gruppe('seiten', 'Seiten', r.seiten.map(x => knopf(`data-seite="${SEITEN.indexOf(x)}"`, x.titel, x.wo)))
+  + gruppe('seiten', 'Seiten', r.seiten.map((x, i) => knopf(`data-seite="${i}"`, x.titel, x.wo)))
   + gruppe('erl', 'Erledigt', r.erl.map(a => knopf(`data-aufg="${esc(a.id)}"`, aufgTitel(a),
       ['erledigt am ' + dText(a.erledigt), aufgStand(a)].filter(Boolean).join(' · '))));
   box.querySelectorAll('[data-alle]').forEach(b => b.onclick = () => { suchAuf.add(b.dataset.alle); renderSuche(); });
-  box.querySelectorAll('[data-seite]').forEach(b => b.onclick = () => { $('#suche').blur(); const x = SEITEN[+b.dataset.seite]; suchMerken({art:'seite', id:x.titel}); x.tu(); });
+  box.querySelectorAll('[data-seite]').forEach(b => b.onclick = () => { $('#suche').blur(); const x = r.seiten[+b.dataset.seite]; if(!x) return; suchMerken({art:'seite', id:x.titel, k:x.typ || ''}); x.tu(); });
   box.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { const t = suchListe[+b.dataset.t]; suchMerken({art:'obj', k:t.k, id:t.id}); verlaufOeffnen(t.k, t.id, t.titel); });
   box.querySelectorAll('[data-aufg]').forEach(b => b.onclick = () => { suchMerken({art:'aufg', id:b.dataset.aufg}); aufgabeOeffnen(b.dataset.aufg); });
   box.querySelectorAll('[data-termin]').forEach(b => b.onclick = () => { suchMerken({art:'termin', id:b.dataset.termin}); terminOeffnen(b.dataset.termin); });
@@ -21719,8 +21741,13 @@ async function ausgeben(){
 function sprAusgabeAb(n){
   const runde = rundeVon(n);
   if(runde < jetztZeitraum(false)) return null;          // überzogen: jetzt ausgeben
-  const ab = wochenBeginn(zeitraumEnde(runde));
-  return ab > tagAnfang(new Date()) ? ab : null;
+  const ende = zeitraumEnde(runde), ab = wochenBeginn(ende);
+  if(ab <= tagAnfang(new Date())) return null;
+  /* Ist in der letzten Woche kein Arbeitstag (Urlaub), darf es vorher hinaus
+     (v1.233, Prüfteam CD-3) – sonst wäre die Runde nach der Rückkehr überfällig. */
+  for(let t = new Date(ab); t <= ende; t = new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1))
+    if(!freiGrund(t)) return ab;
+  return null;
 }
 async function ausgebenLauf(){
   const n = NW(offen), kAus = offen;

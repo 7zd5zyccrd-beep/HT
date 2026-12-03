@@ -308,6 +308,53 @@ steht.
   (Ausgeben-Knopf hervorheben, Ausblenden in Akkutypen/Zuständen/Bedingungen)
   bewusst nicht umgesetzt.
 
+## Große Prüfung (v1.230–v1.232, Jean: „grundlegend prüfen, eigenständig, erst am Ende pushen“)
+
+- Sieben Tester in Runde 1 (Kontrollen KO, Aufgaben/Kalender AU, Navigation/
+  Sprache NV, Design DS, Bewegung/Tempo BW, Daten/Robustheit DR, Code CR),
+  drei in Runde 2 (Nachprüfung NP, Praxistest PX, Code der Änderungen CD).
+  Umgesetzt in drei Stufen: v1.230 Fehler, v1.231 Abläufe/Wege/Worte,
+  v1.232 Gestaltung. Bericht als Artifact „Prüfbericht Große Prüfung“.
+- Monatsfristen nur über `terminPlus` (`naechsteMonISO`), nie
+  `new Date(j, m + n, t)` (lief am Monatsende über). `tageBis` rundet.
+  `frist()`/`naechsteISO` sind entfernt.
+- Zählerstände: `standUngueltig` (keine Zahl) gilt immer als unbestätigt und
+  lässt sich nur korrigieren; `MED_ALT` nimmt nur Zahlen. Sprinkler-Drücke:
+  `barOk` in `gangVoll`, Feld mit `aria-invalid`.
+- `ausgebenLauf` arbeitet nach den await-Stellen mit `kAus`. Sprinkler erst
+  ab der letzten Woche des Monats (`sprAusgabeAb`). Vorab begonnene Kontrolle:
+  `rundenBeginn(k)` schiebt Daten in einem schon ausgegebenen Zeitraum in den
+  nächsten; Vergleiche mit `expZr` darum `>=` statt `===`.
+- Störung mit Akkutausch merkt `akkuSetz`/`akkuHist`; `stoerAkkuZurueck`
+  beim Ändern von Weg/Datum und beim Löschen.
+- Abläufe: `planFolgen` je `Ergebnis-id:Ziel` (alte Zahlenschlüssel nur fürs
+  damalige Ergebnis); „Wieder öffnen“ entfernt unberührte Folgen
+  (`folgeUnberuehrt`: geerbte Schritt-Notiz zählt nicht als Eingriff);
+  `planWiederholen` legt nichts an, wenn der Anfang schon offen steht.
+- Schnelles Tippen: `tippSperre` (350 ms) nach jedem `go()`-Wechsel, nicht nach
+  `bereich()`; Reiter frei. Die Fensterkopie in `dlgBewegen` und das
+  Meldungsband nach dem Tipp fangen Tipps. Löschen/Entfernen in Listen merkt
+  den Eintrag, nicht den Platz; `wegBlenden` sperrt `#bild` kurz.
+- Umbenennen auf einen vorhandenen Namen wird abgewiesen (Objekte, Listen,
+  Zählstellen). „;“ in Zählerfeldern wird zu „,“.
+- `Store.set` merkt fehlgeschlagene Schlüssel (`Store.voll`), sagt es einmal
+  per `hinweis` und als Kopfzeile auf Heute.
+- Sicherung: fehlen Pläne/Historie, fehlt der Eintrag ganz (`sicherLuecke`,
+  Hinweis); AbortError beim Teilen fragt nach. `paketSaeubern` vor dem
+  Einlesen. `blattEntschaerfen` vor dem Zeigen eines Blatts aus der Historie.
+- Planung: `heuteRest()` an freien Tagen 0, `planPruefen` frühestens ab dem
+  nächsten Arbeitstag, „fällig war Fr …“ statt „überfällig“, solange die
+  echte Frist (`a.original`) noch kommt. Abfuhr-Auslöser zählt Arbeitstage.
+- Titel: setsub 'nw' von der Typseite „Einstellungen“, 'objekte' „Objekte“,
+  'abwesend' mit k='abw' „Abwesenheiten“ (`abwAbschnitt`, `abwAufraeumen`).
+- Suche: Wörter bis 3 Zeichen nur am Wortanfang (`amWortanfang`),
+  Anlagentypen und „Einstellungen“ als Seiten-Treffer.
+- Nicht umgesetzt (offen, ggf. mit Jean klären): iPad zweispaltig/Kalender
+  als Raster (DS-18), Einstellungen einheitlich in Karten (DS-13),
+  Segmenttexte kürzer (DS-12), Wischen von links als Zurück (NV-16), Mangel
+  bei Fremdprüfung (KO-17), Dateinamen „Prüfung …“ der Vorlagen (NV-10, mit
+  Jean klären), toter Code (CR-6, außer `frist`).
+
 ## Aufgabenliste und Planung (Stand v1.102)
 
 - Gruppen nach Tag (`aufgaben()`, `gruppeVon`): Überfällig, Heute, Morgen,
