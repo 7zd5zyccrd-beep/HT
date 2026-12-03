@@ -10,6 +10,17 @@
   wöchentlich und monatlich) und hat deshalb eine eigene Ansicht.
 
   ÄNDERUNGEN
+  v1.239 03.12.2026 Farbe und Bewegung, Etappe 2: Abhaken. Ein Tipp auf „In
+                    Ordnung“ oder „Mangel“ füllt den Knopf von der Tippstelle
+                    aus grün bzw. rot, das ✓ am Namen zeichnet sich, das !
+                    springt kurz auf; eine Karte, die gleich zuklappt,
+                    hinterlegt sich einen Augenblick grün, die nächste gleitet
+                    wie bisher nach. Unten in der Leiste zeigt ein Balken den
+                    Fortschritt (grün geprüft, rot Mängel, grau offen) mit
+                    „12 von 42 · 1 Mangel“; die Zahl zählt hoch, ist alles
+                    erfasst, leuchtet der Balken einmal auf und „Abschließen“
+                    trägt ein ✓. Ebenso bei der Ablesung. Mit „Sanfte
+                    Übergänge“ aus bleibt alles still.
   v1.238 03.12.2026 Farbe und Bewegung, Etappe 1: Farben (Jean). Grün heißt
                     jetzt „in Ordnung“: gedrückt ist „In Ordnung“ grün, ein
                     Mangel rot; geprüfte Karten tragen ein grünes ✓, Mängel ein
@@ -3037,6 +3048,12 @@ input.dat{flex:0 0 165px;width:165px;padding:8px 10px;font-size:16px}
 .pos .seg button:first-child,.stelle .seg button:first-child,.wichtig .seg button:first-child,.segfeld .seg button:first-child,.akkuReihe .seg button:first-child,.dauerWahl .seg button:first-child,.seg.arbArt button:first-child{border-left:0}
 .pos .seg button[aria-pressed="true"],.stelle .seg button[aria-pressed="true"],.wichtig .seg button[aria-pressed="true"],.segfeld .seg button[aria-pressed="true"],.akkuReihe .seg button[aria-pressed="true"],.dauerWahl .seg button[aria-pressed="true"],.seg.arbArt button[aria-pressed="true"]{background:var(--strong);color:var(--on-strong)}
 /* Gedrückte Zustandsknöpfe in ihrer Farbe (v1.238), nach der schwarzen Grundregel. */
+/* Füllen von der Tippstelle (v1.239): solange die Welle läuft, ist der Grund
+   noch hell, die Welle liegt unter der Schrift. */
+.seg button{position:relative;overflow:hidden;isolation:isolate}
+.seg button .welle{position:absolute;border-radius:50%;z-index:-1;pointer-events:none;background:var(--gut)}
+.seg button.stMangel .welle,.seg button[data-w="mangel"] .welle{background:var(--dringend)}
+.pos .seg button.fuellt[aria-pressed="true"]{background:var(--surface)}
 .pos .seg button.stOk[aria-pressed="true"],.pos .seg button[data-w="io"][aria-pressed="true"]{background:var(--gut);color:var(--auf-signal)}
 .pos .seg button.stMangel[aria-pressed="true"],.pos .seg button[data-w="mangel"][aria-pressed="true"]{background:var(--dringend);color:var(--auf-signal)}
 .pos .bem{margin-top:8px}
@@ -3375,6 +3392,13 @@ header .back[hidden]{display:none}
    weniger Polster, damit „Nachweis ausgeben“ auch auf schmalen Telefonen in
    eine Zeile passt. */
 .actionbar .barHinweis{margin:0 0 8px;text-align:center}
+/* Fortschritt der Kontrolle (v1.239). */
+.actionbar .fort{margin:0 0 8px}
+.fortZeile{display:flex;font-size:14px;color:var(--ink-soft);margin-bottom:4px;font-variant-numeric:tabular-nums}
+.fortZeile .fortSchlecht{margin-left:auto;color:var(--dringend);font-weight:600}
+.fortBalken{height:6px;border-radius:3px;background:var(--line);overflow:hidden;display:flex}
+.fortBalken i{display:block;height:100%;transition:width .3s var(--kurve-raus)}
+.fortBalken .g{background:var(--gut)} .fortBalken .r{background:var(--dringend)}
 .actionbar .barKnoepfe .btn{padding:0 6px}
 .actionbar .inner{max-width:var(--col);margin:0 auto}
 
@@ -4520,7 +4544,7 @@ html.dunkel{--leuchten:#4d4113}
 
 <script>
 'use strict';
-const VERSION = 'v1.238';
+const VERSION = 'v1.239';
 const BUILD   = VERSION + ' · 03.12.2026';
 /* Zahnrad wie im E-Assistenten: auf der Startseite trägt die Schaltfläche links
    das Symbol und führt in die Einstellungen, sonst den Pfeil zurück. */
@@ -6100,7 +6124,7 @@ const TIPP_SPERRE = 350;
 let tippSperre = 0;
 document.addEventListener('click', e => {
   if(!e.isTrusted || performance.now() >= tippSperre) return;
-  if(e.target.closest && e.target.closest('#reiter, #btnBack')) return;   // Zurück auch zweimal schnell (v1.234, NP-1)
+  if(e.target.closest && e.target.closest('#reiter, header')) return;   // Zurück auch zweimal schnell (v1.234, NP-1); ganze Kopfleiste (v1.239)
   e.preventDefault(); e.stopPropagation();
 }, true);
 $('#btnSuche').innerHTML = LUPE_SVG;
@@ -7955,7 +7979,7 @@ function renderRundgang(){
       rgOffen.delete(w); rgGeprueft.add(w);
       neuUndHalten(top, nach || w);
     };
-    box.querySelectorAll('[data-status]').forEach(b => b.onclick = () => {
+    box.querySelectorAll('[data-status]').forEach(b => b.onclick = e => {
       const top = box.getBoundingClientRect().top, nach = naechsteOffene(w);
       z.status = z.status === b.dataset.status ? '' : b.dataset.status;
       if(z.status && !z.datum) z.datum = heute();
@@ -7966,6 +7990,7 @@ function renderRundgang(){
       saveDat();
       /* Wandert die Karte nach oben, rückt die nächste offene an ihren Platz. */
       neuUndHalten(top, z.status && !mangel && nach ? nach : w, z.status && mangel && !z.bem);
+      if(z.status) abhakenZeigen([...$$('#rgListe .pos')].find(x => x.dataset.w === w), mangel, e);   // (v1.239)
       if(z.status && mangel && !z.bem) bemFokus([...$$('#rgListe .pos')].find(x => x.dataset.w === w)?.querySelector('[data-feld="bem"]'));
     });
     box.querySelector('[data-feld="datum"]').onchange = e => { z.datum = e.target.value; saveDat(); };
@@ -12987,7 +13012,7 @@ function renderNachweis(){
     box.querySelector('[data-ort]').onclick = () => verorten(offen + '|' + a, a);
     /* Die Titelzeile klappt die Karte zu – der Tipp auf die Uhr soll das nicht. */
     box.querySelector('[data-verlauf]').onclick = e => { e.stopPropagation(); verlaufOeffnen(offen, a, a); };
-    box.querySelectorAll('[data-status]').forEach(b => b.onclick = () => {
+    box.querySelectorAll('[data-status]').forEach(b => b.onclick = e => {
       const top = box.getBoundingClientRect().top;
       z.status = z.status === b.dataset.status ? '' : b.dataset.status;
       if(z.status && !z.datum) z.datum = heute();
@@ -13011,6 +13036,7 @@ function renderNachweis(){
       /* Bei einem Mangel gleich ins Feld „Was ist defekt?“ (v1.191). */
       if(z.status && mangel && !z.bem) bemFokus($(`#nwListe .pos[data-i="${i}"] [data-feld="bem"]`));
       else spielen();
+      if(z.status) abhakenZeigen($(`#nwListe .pos[data-i="${i}"]`), mangel, e);   // (v1.239)
     });
     box.querySelector('[data-feld="datum"]').onchange = e => { z.datum = e.target.value; saveDat(); };
     box.querySelector('[data-feld="bem"]').oninput    = e => { z.bem   = e.target.value; saveDat(); vorschlagZeigen(box, n, z.bem); };
@@ -13264,12 +13290,14 @@ function renderSprinkler(){
     const kopf = box.querySelector('.name');
     if(kopf) kopf.onclick = () => { if(g.zu && gangVoll(g, punkte)){ spAuf.delete(schluessel); karteUmbauen(box); } };
     box.querySelector('[data-feld="datum"]').onchange = e => { g.datum = e.target.value; saveDat(); };
-    box.querySelectorAll('.seg').forEach(seg => seg.querySelectorAll('[data-w]').forEach(b => b.onclick = () => {
+    box.querySelectorAll('.seg').forEach(seg => seg.querySelectorAll('[data-w]').forEach(b => b.onclick = e => {
       const i = seg.dataset.p;
       g.w[i] = g.w[i] === b.dataset.w ? '' : b.dataset.w;
       if(g.w[i]) zeitMerken(g, i);                    // fürs Tätigkeitsbuch
       abschlussPruefen();
       saveDat(); renderSprinkler(); renderBar();
+      /* Füllen von der Tippstelle (v1.239). */
+      if(g.w[i]) welle($(`#nwListe .pos[data-art="${art}"][data-g="${box.dataset.g}"] .seg[data-p="${i}"] [data-w="${g.w[i]}"]`), e.clientX, e.clientY);
     }));
     box.querySelectorAll('input.bar').forEach(inp => inp.oninput = () => {
       g.w[inp.dataset.p] = inp.value.trim();
@@ -19857,12 +19885,13 @@ function barInhalt(){
       const l0 = stellen(), off0 = l0.filter(z => String(d.stand[z.key] ?? '').trim() === '').length;
       const unb0 = unbestaetigtZahl(d);
       void voll;
-      b.innerHTML =
-        `<p class="muted small barHinweis">${
-           !d.datum ? 'Ablesedatum fehlt' : off0 ? `${off0} von ${l0.length} Zählern offen`
-           : unb0 ? `${unb0} ${unb0 === 1 ? 'auffälliger Stand' : 'auffällige Stände'} nicht bestätigt` : 'Vollständig'}</p>
-         <button class="btn primary" id="barA">Abschließen</button>`;
+      const hinweisM = !d.datum ? 'Ablesedatum fehlt' : off0 ? ''
+           : unb0 ? `${unb0} ${unb0 === 1 ? 'auffälliger Stand' : 'auffällige Stände'} nicht bestätigt` : 'Vollständig';
+      b.innerHTML = fortHtml(l0.length - off0 - unb0, unb0, l0.length, unb0 ? 'auffällig' : '')
+        + (hinweisM ? `<p class="muted small barHinweis">${hinweisM}</p>` : '')
+        + `<button class="btn primary" id="barA">${voll ? '✓ ' : ''}Abschließen</button>`;
       $('#barA').onclick = () => go('abschluss');
+      fortSpielen();
       return;
     }
     if(NW(offen).art === 'sprinkler'){
@@ -19881,10 +19910,19 @@ function barInhalt(){
     }
     /* Seit v1.187 ein einziger Weg zum Ende: „Abschließen“ zeigt, was fehlt,
        nimmt die Unterschrift, zeigt das Blatt und gibt es aus. */
-    b.innerHTML =
-      `<p class="muted small barHinweis">${hinweis || (d.signatur ? 'Vollständig' : 'Alles erfasst – weiter mit Abschließen')}</p>
-       <button class="btn primary" id="barA">Abschließen</button>`;
+    /* Fortschritt als Balken (v1.239): grün geprüft, rot Mängel, grau offen.
+       Beim Sprinkler zählen die Gänge nicht so einfach – dort bleibt der Text. */
+    let fort = '';
+    if(NW(offen).art !== 'sprinkler' && teilCfg(offen).anlagen.length){
+      const zs = zeilenJetzt(offen), m = zs.filter(z => z.status && istMangel(NW(offen), z.status)).length;
+      fort = fortHtml(zs.filter(z => z.status).length - m, m, zs.length, 'Mangel');
+      if(!firmaAn(d) && /ohne Zustand$/.test(hinweis)) hinweis = '';    // steht im Balken
+    }
+    const text = hinweis || (!fort || voll ? (d.signatur ? 'Vollständig' : 'Alles erfasst – weiter mit Abschließen') : '');
+    b.innerHTML = fort + (text ? `<p class="muted small barHinweis">${text}</p>` : '')
+      + `<button class="btn primary" id="barA">${voll ? '✓ ' : ''}Abschließen</button>`;
     $('#barA').onclick = () => go('abschluss');
+    if(fort) fortSpielen();
   }else if(current === 'arbeit'){
     b.innerHTML = `<button class="btn" id="barA">Blatt ansehen</button>`;
     $('#barA').onclick = () => { if(arbLetzt) arbBlattZeigen(arbLetzt.z, arbLetzt.liste); };
@@ -21201,6 +21239,70 @@ function reihenKnopfVerdrahten(neu, wo){
 }
 /* Titelzeile einer Karte mit „Verlauf“ rechts. Der Text kommt fertig
    maskiert herein. */
+/* --- Abhaken (v1.239, Farbe und Bewegung Etappe 2) --------------------------
+   Nach dem Neuaufbau: der gedrückte Knopf füllt sich von der Tippstelle aus in
+   seiner Farbe, das ✓ am Namen zeichnet sich, das ! springt kurz auf. Eine
+   Karte, die sofort zuklappt, hinterlegt sich einen Augenblick grün. Alles nur
+   Darstellung – gerechnet und gespeichert ist schon vorher; ein weiterer Tipp
+   geht sofort. */
+function welle(btn, x, y){
+  if(!btn || !bewegungAn() || !(x || y)) return;
+  const r = btn.getBoundingClientRect();
+  if(x < r.left || x > r.right || y < r.top || y > r.bottom){ x = r.left + r.width / 2; y = r.top + r.height / 2; }
+  const d = Math.hypot(Math.max(x - r.left, r.right - x), Math.max(y - r.top, r.bottom - y)) * 2;
+  const w = document.createElement('span');
+  w.className = 'welle';
+  w.style.cssText = `width:${d}px;height:${d}px;left:${x - r.left - d / 2}px;top:${y - r.top - d / 2}px`;
+  btn.classList.add('fuellt'); btn.appendChild(w);
+  const a = bewegen(w, [{transform:'scale(0)'}, {transform:'scale(1)'}], 220, 'cubic-bezier(.2,.7,.3,1)');
+  const weg = () => { w.remove(); btn.classList.remove('fuellt'); };
+  if(a) a.onfinish = weg; setTimeout(weg, 400);
+}
+function abhakenZeigen(karte, mangel, e){
+  if(!karte || !bewegungAn()) return;
+  const zz = karte.querySelector('.zz');
+  if(zz){
+    bewegen(zz, [{transform:'scale(.3)'}, {transform:'scale(1.15)', offset:.6}, {transform:'scale(1)'}], 260, KURVE.raus);
+    const p = zz.querySelector('path');
+    if(p) bewegen(p, [{strokeDasharray:'20', strokeDashoffset:20}, {strokeDasharray:'20', strokeDashoffset:0}], 280, 'ease-out');
+  }
+  const btn = karte.querySelector('.seg button[aria-pressed="true"]');
+  if(btn && e) welle(btn, e.clientX, e.clientY);
+  else if(!mangel && karte.classList.contains('kompakt'))
+    bewegen(karte, [{backgroundColor:getComputedStyle(document.documentElement).getPropertyValue('--gut-hauch').trim()}, {}], 500, 'ease-out');
+  if(mangel) bewegen(karte, [{borderLeftWidth:'12px'}, {borderLeftWidth:'6px'}], 260, KURVE.raus);
+}
+/* Fortschrittsbalken der Kontrolle (v1.239). Gebaut wird mit dem vorigen
+   Stand, fortSpielen schiebt ihn dann weich auf den neuen und zählt die Zahl
+   hoch; ist alles erfasst, leuchtet er einmal auf. */
+let fortVor = null;
+function fortHtml(ok, schlecht, alle, wort){
+  const vor = fortVor && fortVor.k === offen ? fortVor : {ok, schlecht, fertig:ok + schlecht};
+  fortHtml.neu = {k:offen, ok, schlecht, alle, fertig:ok + schlecht, vor};
+  const pz = x => alle ? (x / alle * 100).toFixed(2) + '%' : '0%';
+  const sw = schlecht ? `${schlecht} ${wort === 'Mangel' ? (schlecht === 1 ? 'Mangel' : 'Mängel') : wort}` : '';
+  return `<div class="fort" aria-label="${ok + schlecht} von ${alle} erfasst${sw ? ', ' + sw : ''}">
+      <div class="fortZeile"><span class="fortZahl">${vor.fertig}</span><span>&nbsp;von ${alle}</span><span class="fortSchlecht">${esc(sw)}</span></div>
+      <div class="fortBalken"><i class="g" style="width:${pz(vor.ok)}"></i><i class="r" style="width:${pz(vor.schlecht)}"></i></div></div>`;
+}
+function fortSpielen(){
+  const s = fortHtml.neu; if(!s) return;
+  fortVor = {k:s.k, ok:s.ok, schlecht:s.schlecht, fertig:s.fertig};
+  const box = $('#barInner .fort'); if(!box) return;
+  const pz = x => s.alle ? (x / s.alle * 100).toFixed(2) + '%' : '0%';
+  const g = box.querySelector('.g'), r = box.querySelector('.r'), z = box.querySelector('.fortZahl');
+  const setzen = () => { g.style.width = pz(s.ok); r.style.width = pz(s.schlecht); };
+  if(!bewegungAn() || s.vor.fertig === s.fertig && s.vor.ok === s.ok){ setzen(); z.textContent = s.fertig; return; }
+  requestAnimationFrame(() => {
+    setzen();
+    const t0 = performance.now(), von = s.vor.fertig;
+    const schritt = t => { const p = Math.min(1, (t - t0) / 260);
+      z.textContent = Math.round(von + (s.fertig - von) * p); if(p < 1) requestAnimationFrame(schritt); };
+    requestAnimationFrame(schritt);
+    if(s.fertig === s.alle && s.vor.fertig < s.alle)
+      bewegen(box.querySelector('.fortBalken'), [{boxShadow:'0 0 0 0 var(--gut)'}, {boxShadow:'0 0 0 5px rgba(0,0,0,0)'}], 600, 'ease-out');
+  });
+}
 /* Zeichen vor dem Namen einer bewerteten Karte (v1.238): ✓ grün, ! rot. */
 const ZZ_HAKEN = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3L13 5" pathLength="20"/></svg>';
 const zustandZeichen = (n, st) => !st ? '' : istMangel(n, st)
