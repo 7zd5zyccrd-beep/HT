@@ -10,6 +10,13 @@
   wöchentlich und monatlich) und hat deshalb eine eigene Ansicht.
 
   ÄNDERUNGEN
+  v1.237 03.12.2026 Feststellanlagen: derselbe Haken „Wartung durch Firma“ wie
+                    beim Sprinkler (Jean), über der Liste der Türen, mit Tag
+                    und – freiwillig – der Firma. Damit lässt sich abschließen
+                    und ausgeben, auch wenn Türen keinen Zustand haben (sie
+                    bleiben auf dem Blatt leer); auf dem Blatt steht über der
+                    Checkliste „Wartung: Wartung durch Firma … am …“. Heute
+                    zeigt „Wartung durch Firma, noch nicht ausgegeben“.
   v1.236 03.12.2026 Sprinkler: Haken „Wartung durch Firma“ unter den monatlichen
                     Kontrollen (Jean), dazu Tag und – freiwillig – die Firma.
                     Er ersetzt die monatliche Kontrolle und die Wochengänge:
@@ -4474,7 +4481,7 @@ html.dunkel{--leuchten:#4d4113}
 
 <script>
 'use strict';
-const VERSION = 'v1.236';
+const VERSION = 'v1.237';
 const BUILD   = VERSION + ' · 03.12.2026';
 /* Zahnrad wie im E-Assistenten: auf der Startseite trägt die Schaltfläche links
    das Symbol und führt in die Einstellungen, sonst den Pfeil zurück. */
@@ -5421,7 +5428,7 @@ function quartalText(t){
 function alleDaten(k){
   const d = DAT[k]; if(!d) return [];
   if(d.datum) return [d.datum];                      // Ablesung: ein Datum je Runde
-  if(d.zeilen) return zeilenJetzt(k).map(z => z.datum).filter(Boolean);
+  if(d.zeilen) return zeilenJetzt(k).map(z => z.datum).concat(firmaAn(d) ? [d.firma.datum] : []).filter(Boolean);
   return [...(d.woch || []), ...(d.mon || []), sprFirma(d) ? d.firma : {}].map(g => g.datum).filter(Boolean);
 }
 /* Prüfmonat für die Überschrift: der Monat, in dem geprüft wurde. Genommen wird
@@ -5497,6 +5504,36 @@ const gangVoll = (g, punkte) => punkte.every((p, i) => istBar(p) ? barOk(g.w[i])
    ersetzt das die monatliche Kontrolle und die Wochengänge – ausgegeben wird
    dann auch ohne sie. Erfasste Gänge müssen trotzdem vollständig sein. */
 const sprFirma = d => !!(d && d.firma && d.firma.an);
+/* Seit v1.237 auch für die Feststellanlagen (Jean: „das Gleiche“). Eine Karte,
+   ein Text, für beide Arten. */
+const FIRMA_TYPEN = ['sprinkler', 'feststell'];
+const firmaAn = sprFirma;
+const firmaText = d => ['Wartung durch Firma' + (d.firma.name ? ' ' + d.firma.name : ''),
+  d.firma.datum ? 'am ' + dText(d.firma.datum) : ''].filter(Boolean).join(' ');
+function firmaKarteHtml(d, ersetzt){
+  return `<div class="card" id="nwFirma">
+    <label class="haken"><input type="checkbox" id="nwFirmaAn"${firmaAn(d) ? ' checked' : ''}> Wartung durch Firma</label>
+    <div id="nwFirmaFelder"${firmaAn(d) ? '' : ' hidden'}>
+      <label class="field"><span>Am</span><input type="date" id="nwFirmaDatum" class="schmal" max="${heute()}" value="${esc((d.firma || {}).datum || '')}"></label>
+      <label class="field" style="margin-bottom:0"><span>Firma (freiwillig)</span><input id="nwFirmaName" placeholder="z.B. Minimax" value="${esc((d.firma || {}).name || '')}"></label>
+      <p class="muted small" style="margin:8px 0 0">Ersetzt ${esc(ersetzt)}; steht so auf dem Blatt.</p>
+    </div></div>`;
+}
+function firmaVerdrahten(d, nachher){
+  const an = $('#nwFirmaAn'); if(!an) return;
+  an.onchange = e => {
+    d.firma = Object.assign({datum:heute(), name:''}, d.firma || {}, {an:e.target.checked});
+    if(!d.firma.datum) d.firma.datum = heute();
+    $('#nwFirmaFelder').hidden = !d.firma.an;
+    $('#nwFirmaDatum').value = d.firma.datum;
+    saveDat(); renderBar(); if(nachher) nachher();
+  };
+  $('#nwFirmaDatum').onchange = e => {
+    if(!e.target.value || e.target.value > heute()){ e.target.value = (d.firma || {}).datum || heute(); return; }
+    d.firma.datum = e.target.value; saveDat();
+  };
+  $('#nwFirmaName').oninput = e => { d.firma.name = e.target.value.trim(); saveDat(); };
+}
 const sprinklerVoll = d =>
   (sprFirma(d) || (d.woch.length > 0 && d.mon.length > 0)) &&
   d.woch.every(g => gangVoll(g, teilCfg('sprinkler').woch)) &&
@@ -5629,7 +5666,7 @@ function begonnen(n){
   const d = DAT[n.k]; if(!d) return false;
   if(n.art === 'medien')    return Object.values(d.stand || {}).some(v => String(v).trim() !== '');
   if(n.art === 'sprinkler') return (d.woch || []).length > 0 || (d.mon || []).length > 0 || sprFirma(d);
-  return zeilenJetzt(n.k).some(z => z.status);
+  return zeilenJetzt(n.k).some(z => z.status) || firmaAn(d);
 }
 /* Zu welchem Zeitraum die laufende Runde gehört: eine angefangene nach ihrem
    Beginn (wie Überschrift und Dateiname), sonst der laufende Monat bzw. das
@@ -6756,7 +6793,7 @@ function homeStand(n){
       const alle = zs.length;
       const off  = zs.filter(z => !z.status).length;
       /* Dieselben Worte wie auf Heute (v1.231, KO-15). */
-      if(off === 0)        stand = ' · alles erfasst, abschließen';
+      if(off === 0 || firmaAn(d)) stand = ' · ' + (firmaAn(d) ? 'Wartung durch Firma, ' : 'alles erfasst, ') + 'abschließen';   // (v1.237)
       else if(off < alle)  stand = ` · ${off} von ${alle} offen`;
     }
     return stand;
@@ -7063,7 +7100,8 @@ function aufgaben(){
     }else{
       const alle = teilCfg(n.k).anlagen.length;
       const erfasst = zeilenJetzt(n.k).filter(z => z.status).length;
-      stand = !erfasst ? 'noch nicht begonnen'
+      stand = firmaAn(d) ? 'Wartung durch Firma, noch nicht ausgegeben'      // (v1.237)
+            : !erfasst ? 'noch nicht begonnen'
             : erfasst >= alle ? 'vollständig, noch nicht ausgegeben'
             : `${alle - erfasst} von ${alle} offen`;
     }
@@ -12786,6 +12824,11 @@ function renderNachweis(){
   if(n.art === 'fremd'){     renderFremd();     return; }
   if(n.art === 'medien'){    renderMedien();    return; }
   if(n.art === 'sprinkler'){ renderSprinkler(); renderSig(); return; }
+  /* Wartung durch Firma (v1.237, Jean) über der Liste der Objekte. */
+  if(FIRMA_TYPEN.includes(offen)){
+    ob.insertAdjacentHTML('beforeend', firmaKarteHtml(d, 'die Kontrolle der einzelnen Objekte in diesem Monat'));
+    firmaVerdrahten(d);
+  }
   /* --- Reihenfolge während des Rundgangs -----------------------------------
      Zugeklappt Bewertetes wandert an den Anfang, zuletzt Geprüftes zuoberst;
      die offenen Karten behalten unter sich den Weg durchs Haus. So rückt nach
@@ -13119,13 +13162,7 @@ function renderSprinkler(){
       abschnitt('woch', t.woch, 'Wöchentliche Kontrollen', WOCH_MAX)
     + abschnitt('mon',  t.mon,  'Monatliche Kontrollen', 1)
     /* Wartung durch Firma (v1.236, Jean): ein Haken, dazu Tag und Firma. */
-    + `<div class="card" id="spFirma">
-         <label class="haken"><input type="checkbox" id="spFirmaAn"${sprFirma(d) ? ' checked' : ''}> Wartung durch Firma</label>
-         <div id="spFirmaFelder"${sprFirma(d) ? '' : ' hidden'}>
-           <label class="field"><span>Am</span><input type="date" id="spFirmaDatum" class="schmal" max="${heute()}" value="${esc((d.firma || {}).datum || '')}"></label>
-           <label class="field" style="margin-bottom:0"><span>Firma (freiwillig)</span><input id="spFirmaName" placeholder="z.B. Minimax" value="${esc((d.firma || {}).name || '')}"></label>
-           <p class="muted small" style="margin:8px 0 0">Ersetzt die monatliche Kontrolle und die Wochengänge dieses Monats; steht so auf dem Blatt.</p>
-         </div></div>`
+    + firmaKarteHtml(d, 'die monatliche Kontrolle und die Wochengänge dieses Monats')
     + `<div class="eyebrow">Mängel und Bemerkungen</div>
        <textarea id="spMaengel" style="min-height:120px"
          placeholder="Mängel, die nicht sofort behoben wurden, und sonstige Bemerkungen">${esc(d.maengel)}</textarea>`;
@@ -13203,18 +13240,7 @@ function renderSprinkler(){
     };
   });
   $('#spMaengel').oninput = e => { d.maengel = e.target.value; saveDat(); };
-  $('#spFirmaAn').onchange = e => {
-    d.firma = Object.assign({datum:heute(), name:''}, d.firma || {}, {an:e.target.checked});
-    if(!d.firma.datum) d.firma.datum = heute();
-    $('#spFirmaFelder').hidden = !d.firma.an;
-    $('#spFirmaDatum').value = d.firma.datum;
-    saveDat(); renderBar();
-  };
-  $('#spFirmaDatum').onchange = e => {
-    if(!e.target.value || e.target.value > heute()){ e.target.value = (d.firma || {}).datum || heute(); return; }
-    d.firma.datum = e.target.value; saveDat();
-  };
-  $('#spFirmaName').oninput = e => { d.firma.name = e.target.value.trim(); saveDat(); };
+  firmaVerdrahten(d);
   /* Kommt der Aufruf vom monatlichen Eintrag der Startseite, gleich dorthin. */
   if(sprungZiel === 'mon'){
     const ziel = $('#ab-mon');
@@ -19788,8 +19814,9 @@ function barInhalt(){
               : 'Noch nicht alle Punkte erfasst';
     }else{
       const fehlt = zeilenJetzt(offen).filter(z => !z.status).length;
-      voll = !fehlt;
-      hinweis = !teilCfg(offen).anlagen.length ? 'Noch keine Objekte angelegt'   // (v1.234, NP-7)
+      voll = !fehlt || firmaAn(d);
+      hinweis = firmaAn(d) ? ''                                              // (v1.237)
+        : !teilCfg(offen).anlagen.length ? 'Noch keine Objekte angelegt'   // (v1.234, NP-7)
         : fehlt ? fehlt + (fehlt === 1 ? ' Objekt' : ' Objekte') + ' ohne Zustand' : '';
     }
     /* Seit v1.187 ein einziger Weg zum Ende: „Abschließen“ zeigt, was fehlt,
@@ -19890,8 +19917,7 @@ function sprinklerBlatt(k){
     <div class="meta">${esc(CFG.objekt || '')}</div>
     ${tabelle('Wöchentliche Kontrollen', t.woch, d.woch)}
     ${tabelle('Monatliche Kontrollen',  t.mon,  d.mon)}
-    ${sprFirma(d) ? `<div class="check"><div class="ctitel">${d.mon.length ? 'Wartung' : 'Monatliche Kontrolle'}</div><div class="vor">${
-      esc(['Wartung durch Firma' + (d.firma.name ? ' ' + d.firma.name : ''), d.firma.datum ? 'am ' + dText(d.firma.datum) : ''].filter(Boolean).join(' '))}</div></div>` : ''}
+    ${sprFirma(d) ? `<div class="check"><div class="ctitel">${d.mon.length ? 'Wartung' : 'Monatliche Kontrolle'}</div><div class="vor">${esc(firmaText(d))}</div></div>` : ''}
     ${feld('Mängel und Bemerkungen', d.maengel)}
     <div class="sig"><div>
       ${d.signatur ? `<img src="${d.signatur}" alt="Unterschrift">`
@@ -20076,8 +20102,8 @@ function blattHtml(k){
      Unterschrift – über der Tabelle steht er sonst zweimal. */
   const kopf = seite => `<h2>${esc(n.titel)} – ${esc(monatText(k))}</h2>
     <div class="meta">${esc(CFG.objekt || '')}${seite}</div>`;
-  /* Ohne Checkliste kein leerer Kasten (v1.203). */
-  const fuss = `${String(t.checkliste || '').trim() ? `<div class="check">${checklisteHtml(t.checkliste)}</div>` : ''}
+  /* Ohne Checkliste kein leerer Kasten (v1.203). Wartung durch Firma davor (v1.237). */
+  const fuss = `${firmaAn(d) ? `<div class="check"><div class="ctitel">Wartung</div><div class="vor">${esc(firmaText(d))}</div></div>` : ''}${String(t.checkliste || '').trim() ? `<div class="check">${checklisteHtml(t.checkliste)}</div>` : ''}
     <div class="sig"><div>
       ${d.signatur ? `<img src="${d.signatur}" alt="Unterschrift">`
                    : `<div style="width:306px;height:102px;border-bottom:1px solid #000"></div>`}
@@ -21057,8 +21083,10 @@ function abschlussStand(k){
       else if(istMangel(n, z.status)) maengel.push({text:a + (z.bem ? ' · ' + z.bem : ''), id:a,
         ohne:!String(z.bem || '').trim(), schonOffen:!!offenerMangel(`${k}|${a}`)});
     });
-    voll = !fehlt.length;
-    hinweis = !t.anlagen.length ? 'Noch keine Objekte angelegt.'          // (v1.231, DR-9)
+    /* Mit Wartung durch Firma (v1.237) geht es auch ohne Zustand an jedem Objekt. */
+    voll = !fehlt.length || firmaAn(d);
+    hinweis = firmaAn(d) ? firmaText(d) + ' vermerkt.' + (fehlt.length ? ` ${fehlt.length} ${fehlt.length === 1 ? 'Objekt' : 'Objekte'} ohne Zustand bleiben auf dem Blatt leer.` : '')
+      : !t.anlagen.length ? 'Noch keine Objekte angelegt.'          // (v1.231, DR-9)
       : fehlt.length ? `${fehlt.length} ${fehlt.length === 1 ? 'Objekt hat' : 'Objekte haben'} noch keinen Zustand.` : 'Alle Objekte sind geprüft.';
     if(!t.anlagen.length) voll = false;
   }

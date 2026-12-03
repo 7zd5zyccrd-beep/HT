@@ -327,7 +327,12 @@ steht.
   (v1.236, Jean): `DAT.sprinkler.firma {an, datum, name}`, `sprFirma(d)` ersetzt
   in `sprinklerVoll`/`monAbgeschlossen` Monat und Wochengänge, zählt in
   `begonnen`/`alleDaten`, Zeile im `sprinklerBlatt`. Gänge nach dem Ausgeben im
-  selben Monat zählen über `rundenBeginn` zum nächsten Monat. Vorab begonnene Kontrolle:
+  selben Monat zählen über `rundenBeginn` zum nächsten Monat. Seit v1.237 auch
+  Feststellanlagen (`FIRMA_TYPEN`, `firmaAn`, `firmaText`, Karte
+  `firmaKarteHtml`/`firmaVerdrahten` mit Ids `nwFirma…`; bei Zeilen-Typen in
+  `#nwObjekt` über der Liste, Zeile im `fuss` von `blattHtml`; `begonnen`,
+  `alleDaten`, `abschlussStand`, `renderBar`, `homeStand` und `aufgaben()`
+  kennen sie). Weitere Typen: nur `FIRMA_TYPEN` ergänzen. Vorab begonnene Kontrolle:
   `rundenBeginn(k)` schiebt Daten in einem schon ausgegebenen Zeitraum in den
   nächsten; Vergleiche mit `expZr` darum `>=` statt `===`.
 - Störung mit Akkutausch merkt `akkuSetz`/`akkuHist`; `stoerAkkuZurueck`
