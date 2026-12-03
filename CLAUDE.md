@@ -376,6 +376,15 @@ steht.
   bei Fremdprüfung (KO-17), Dateinamen „Prüfung …“ der Vorlagen (NV-10, mit
   Jean klären), toter Code (CR-6, außer `frist`).
 
+## Stand 03.12.2026 (v1.237): abgeschlossen
+
+- Jean: mit der App „zum jetzigen Zeitpunkt zufrieden“; Funktionen, Wege und
+  Gestaltung gelten mit v1.237 als abgeschlossen. Die Tauglichkeit zeigt der
+  Alltag – neue Wünsche kommen von dort.
+- Nächstes Thema (offen, Konzept vor Umsetzung): mehr „Pep“ bei Farbe und
+  Bewegung, nüchtern bleibend – Signalfarben, Deutlichkeit, Abhaken,
+  Animationen. Konzept als Artifact „Farbe und Bewegung“.
+
 ## Aufgabenliste und Planung (Stand v1.102)
 
 - Gruppen nach Tag (`aufgaben()`, `gruppeVon`): Überfällig, Heute, Morgen,
