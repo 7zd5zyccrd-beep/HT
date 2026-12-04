@@ -414,6 +414,24 @@ steht.
   Heute sind nicht umgesetzt (nur der Zähler im Fortschrittsbalken).
 - Tippsperre gilt nicht für die ganze Kopfleiste (v1.239).
 
+## Bewegung ohne Ruckeln/Flackern (v1.242, Jean: „in allen Modi durchtesten“)
+
+- Regeln für jede neue Bewegung: (1) nur `transform`/`opacity` bewegen –
+  Farbe, Schatten, Breite, Rahmenbreite laufen auf dem Hauptfaden und
+  stocken im Stromsparmodus; Farbe als eigene Schicht mit Deckkraft
+  (`.dlgSchleier` hinter Fenstern, `aufleuchtenSchicht(karte)`), Balken über
+  `scaleX` (`fortG`/`fortR`), Glanz `.glanz` über Deckkraft. Kleine
+  ✓-Pfade (strokeDash) bleiben bewusst. (2) Endzustand vorher als Grundstil
+  setzen (Ausblenden: `style.opacity='0'` usw.), sonst blitzt das Element
+  zwischen Bewegungsende und Entfernen auf. (3) Vor inline-`opacity` an
+  Knöpfen `style.transition='none'` (CSS-Übergang der Knöpfe).
+- Prüfung: `scratchpad/anim/waechter.js` (meldet nicht zusammengesetzte
+  Eigenschaften, Konflikte, Endsprünge, Bildabstände, lange Aufgaben) und
+  `tour.js normal|cpu4|cpu6|reduce|schalter` (13 Abläufe). Stand v1.242:
+  keine Konflikte, keine echten Endsprünge (Meldungen mit gleichem Wert in
+  anderer Schreibweise sind keine), cpu6 nur einzelne Bilder bis ~100 ms
+  beim Neuaufbau einer Seite (≈ 17 ms auf echter Geschwindigkeit).
+
 ## Aufgabenliste und Planung (Stand v1.102)
 
 - Gruppen nach Tag (`aufgaben()`, `gruppeVon`): Überfällig, Heute, Morgen,

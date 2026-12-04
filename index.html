@@ -10,6 +10,21 @@
   wöchentlich und monatlich) und hat deshalb eine eigene Ansicht.
 
   ÄNDERUNGEN
+  v1.242 04.12.2026 Bewegungen ohne Ruckeln und Flackern. Alle Bewegungen in
+                    normalem Tempo, auf einem stark gebremsten Gerät (wie im
+                    Stromsparmodus) und mit „Bewegung reduzieren“ bzw. ohne
+                    „Sanfte Übergänge“ durchgemessen. Behoben: Schließende
+                    Fenster, die erledigte Zeile auf Heute und die Karte
+                    „Blatt ausgegeben“ blitzten am Ende einen Augenblick wieder
+                    auf. Der dunkle Schleier hinter Fenstern, das grüne
+                    Aufleuchten einer abgehakten Karte, der Fortschrittsbalken
+                    der Kontrolle und sein Aufleuchten bewegen sich jetzt auf
+                    der Grafikebene und stocken nicht mehr, wenn die App
+                    gerade rechnet. Der rote Balken eines Mangels pulst nicht
+                    mehr (das ordnete die ganze Seite neu an), das ! springt
+                    weiter auf. Die Zahl im Balken schiebt beim Sprung auf
+                    zwei Stellen nichts mehr. Bewegungen arbeiten nirgends
+                    gegeneinander.
   v1.241 03.12.2026 Farbe und Bewegung, Etappe 4: Feinschliff. Ist eine Eingabe
                     ungültig (Zählerstand keine Zahl, Titel fehlt), wackelt das
                     Feld kurz und wird rot, ein Band sagt warum – kein Fenster
@@ -3429,9 +3444,17 @@ header .back[hidden]{display:none}
 .actionbar .fort{margin:0 0 8px}
 .fortZeile{display:flex;font-size:14px;color:var(--ink-soft);margin-bottom:4px;font-variant-numeric:tabular-nums}
 .fortZeile .fortSchlecht{margin-left:auto;color:var(--dringend);font-weight:600}
-.fortBalken{height:6px;border-radius:3px;background:var(--line);overflow:hidden;display:flex}
-.fortBalken i{display:block;height:100%;transition:width .3s var(--kurve-raus)}
+/* Seit v1.242 über transform (scaleX/translateX) statt Breite – das gleitet auf
+   der Grafikebene, ohne die Leiste in jedem Bild neu anzuordnen. */
+.fortBalken{position:relative;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.fortBalken i{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:0 50%;transform:scaleX(0);
+  transition:transform .3s var(--kurve-raus)}
 .fortBalken .g{background:var(--gut)} .fortBalken .r{background:var(--dringend)}
+.fortBalken .glanz{background:var(--gut);transform:none;opacity:0;transition:none}
+.fortZahl{display:inline-block;text-align:right}
+/* Grünes Aufleuchten einer Karte (v1.242). */
+.pos{position:relative;isolation:isolate}
+.pos .aufleuchten{position:absolute;inset:0;border-radius:inherit;background:var(--gut-hauch);pointer-events:none;z-index:-1}
 .actionbar .barKnoepfe .btn{padding:0 6px}
 .actionbar .inner{max-width:var(--col);margin:0 auto}
 
@@ -3448,6 +3471,7 @@ header .back[hidden]{display:none}
 #dlg{bottom:auto;height:var(--app-h, 100%);box-sizing:border-box}
 .tastaturPlatz{flex:none}
 #dlg[hidden]{display:none}
+.dlgSchleier{position:fixed;inset:0;z-index:70;pointer-events:none}
 .dlgbox{background:var(--surface);border-radius:14px;padding:16px;width:100%;max-width:460px;
   max-height:80vh;max-height:min(80vh, 100%);overflow:auto}
 .dlgtitel{font-weight:600;margin-bottom:8px}
@@ -4577,8 +4601,8 @@ html.dunkel{--leuchten:#4d4113}
 
 <script>
 'use strict';
-const VERSION = 'v1.241';
-const BUILD   = VERSION + ' · 03.12.2026';
+const VERSION = 'v1.242';
+const BUILD   = VERSION + ' · 04.12.2026';
 /* Zahnrad wie im E-Assistenten: auf der Startseite trägt die Schaltfläche links
    das Symbol und führt in die Einstellungen, sonst den Pfeil zurück. */
 /* Zwei gestapelte Ebenen. Die Zeichnung ist bewusst so gelegt, dass sie das
@@ -6361,6 +6385,8 @@ function geistEnde(box, g){
   bewegen(z.querySelector('.zz'), [{transform:'scale(.3)'}, {transform:'scale(1.15)', offset:.6}, {transform:'scale(1)'}], 280, KURVE.raus);
   setTimeout(() => {
     if(!z.isConnected) return;
+    /* Endzustand vorab, ohne den Übergang der Knöpfe (v1.242): kein Aufblitzen. */
+    z.style.transition = 'none'; z.style.opacity = '0';
     const a = bewegen(z, [{opacity:1}, {opacity:0}], 160, KURVE.rein);
     const weg = () => { if(!z.isConnected) return; const spielen = weichMerken(box, HOME_SEL, homeSchl); z.remove(); spielen(); };
     if(a) a.onfinish = weg; else weg();
@@ -6380,14 +6406,13 @@ function fertigKarte(titel, zeilen){
   const p = k.querySelector('path');
   if(bewegungAn()){
     bewegen(k.querySelector('.fkBox'), [{opacity:0, transform:'scale(.94)'}, {opacity:1, transform:'none'}], 220, KURVE.raus);
-    p.style.strokeDashoffset = '40';
-    const a = bewegen(p, [{strokeDashoffset:40}, {strokeDashoffset:0}], 450, 'cubic-bezier(.2,.8,.2,1)');
-    if(a) a.onfinish = () => { p.style.strokeDashoffset = '0'; };
-    setTimeout(() => { p.style.strokeDashoffset = '0'; }, 700);
+    /* Grundstil ist der fertige Haken (v1.242) – am Ende kein leeres Bild. */
+    bewegen(p, [{strokeDashoffset:40}, {strokeDashoffset:0}], 450, 'cubic-bezier(.2,.8,.2,1)');
   }
   let zu = false;
   const schliessen = () => {
     if(zu) return; zu = true;
+    k.style.opacity = '0'; k.style.pointerEvents = 'none';     // Endzustand vorab (v1.242)
     const a = bewegen(k, [{opacity:1}, {opacity:0}], 180, KURVE.rein);
     if(a) a.onfinish = () => k.remove(); else k.remove();
     setTimeout(() => k.remove(), 400);
@@ -6429,11 +6454,11 @@ function zeileWeg(knopf, tu, frisch){
     tu();
     if(z && z.isConnected){
       if(current === 'home' && $('#dlg').hidden) renderHome();
-      else { z.style.opacity = ''; z.style.pointerEvents = ''; }
+      else { z.style.opacity = ''; z.style.pointerEvents = ''; z.style.transform = ''; }
     }
   };
   if(!a){ los(); return; }
-  z.style.pointerEvents = 'none'; z.style.opacity = '0';
+  z.style.pointerEvents = 'none'; z.style.opacity = '0'; z.style.transform = 'translateY(-4px)';   // Endzustand vorab (v1.242)
   a.onfinish = los; setTimeout(los, 300);
 }
 /* Entfernen (v1.227): die Karte blendet aus, dann geschieht es, und die
@@ -6449,7 +6474,7 @@ function wegBlenden(karte, tu){
   };
   const a = karte && bewegen(karte, [{opacity:1, transform:'none'}, {opacity:0, transform:'scale(.98)'}], 160, KURVE.rein);
   if(!a){ los(); return; }
-  karte.style.pointerEvents = 'none'; karte.style.opacity = '0';
+  karte.style.pointerEvents = 'none'; karte.style.opacity = '0'; karte.style.transform = 'scale(.98)';   // Endzustand vorab (v1.242)
   /* Solange sie ausblendet, nimmt die Seite keine Tipps an (v1.230, BW-1):
      die Plätze darunter verschieben sich gleich. */
   const b = bild(); b.style.pointerEvents = 'none';
@@ -6582,9 +6607,18 @@ function dlgZuruecksetzen(){
   const dlg = $('#dlg'), d = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'hidden');
   if(!dlg || !d || !d.set) return;
   const box = dlg.querySelector('.dlgbox');
-  let abgang = null, abgangUnten = false;
-  const abgangWeg = () => { if(abgang){ abgang.remove(); abgang = null; } };
+  let abgang = null, abgangUnten = false, abgangSchleier = null;
+  const abgangWeg = () => { if(abgang){ abgang.remove(); abgang = null; } if(abgangSchleier){ abgangSchleier.remove(); abgangSchleier = null; } };
+  /* Der Schleier als eigene Schicht (v1.242): seine Deckkraft rechnet die
+     Grafik des Geräts, auch wenn die App gerade beschäftigt ist; die Farbe
+     selbst zu blenden (backgroundColor) musste jedes Bild neu malen und
+     stockte im Stromsparmodus. Liegt unter dem Fenster, fängt keine Tipps. */
+  let schleier = null;
+  const schleierWeg = () => { if(schleier){ schleier.remove(); schleier = null; } dlg.style.backgroundColor = ''; };
+  const schleierNeu = (farbe, vor) => { const s = document.createElement('div'); s.className = 'dlgSchleier';
+    s.setAttribute('aria-hidden', 'true'); s.style.background = farbe; vor.before(s); return s; };
   function zuBewegen(){
+    schleierWeg();
     abgangWeg();
     const k = dlg.cloneNode(true), unten = dlg.classList.contains('unten');
     /* Eingaben und Bildlage mit; ohne name, sonst nähmen Optionsfelder der
@@ -6601,11 +6635,19 @@ function dlgZuruecksetzen(){
     const kb = k.querySelector('.dlgbox'); if(kb && box) kb.scrollTop = box.scrollTop;
     abgang = k; abgangUnten = unten;
     const ms = unten ? 180 : DAUER.kurz;
-    /* Von unten bleibt das Fenster deckend, nur der Schleier geht. */
-    if(unten) bewegen(k, [{backgroundColor:getComputedStyle(dlg).backgroundColor}, {backgroundColor:'rgba(0,0,0,0)'}], ms, KURVE.rein);
-    else bewegen(k, [{opacity:1}, {opacity:0}], ms, KURVE.rein);
-    const a = bewegen(kb, unten ? [{transform:'none'}, {transform:'translateY(calc(100% + 40px))'}] : [{transform:'none'}, {transform:'scale(.98)'}], ms, KURVE.rein);
-    const weg = () => { if(abgang === k) abgangWeg(); else k.remove(); };
+    /* Von unten bleibt das Fenster deckend, nur der Schleier geht.
+       Endzustand vorab als Grundstil (v1.242): endet die Bewegung, bevor die
+       Kopie entfernt ist, blitzt sie nicht noch einmal voll auf. */
+    const farbe = getComputedStyle(dlg).backgroundColor, ende = unten ? 'translateY(calc(100% + 40px))' : 'scale(.98)';
+    let s = null;
+    if(unten){
+      k.style.backgroundColor = 'rgba(0,0,0,0)';
+      s = abgangSchleier = schleierNeu(farbe, k); s.style.opacity = '0';
+      bewegen(s, [{opacity:1}, {opacity:0}], ms, KURVE.rein);
+    }else{ k.style.opacity = '0'; bewegen(k, [{opacity:1}, {opacity:0}], ms, KURVE.rein); }
+    if(kb) kb.style.transform = ende;
+    const a = bewegen(kb, [{transform:'none'}, {transform:ende}], ms, KURVE.rein);
+    const weg = () => { if(abgang === k) abgangWeg(); else { k.remove(); if(s) s.remove(); } };
     if(a) a.onfinish = weg;
     setTimeout(weg, ms + 200);   // falls die Bewegung abbricht
   }
@@ -6617,7 +6659,14 @@ function dlgZuruecksetzen(){
       return;
     }
     abgangWeg();
-    bewegen(dlg, [{backgroundColor:'rgba(0,0,0,0)'}, {backgroundColor:getComputedStyle(dlg).backgroundColor}], unten ? 200 : 180, 'ease-out');
+    schleierWeg();
+    const farbe = getComputedStyle(dlg).backgroundColor;
+    dlg.style.backgroundColor = 'rgba(0,0,0,0)';
+    const s = schleier = schleierNeu(farbe, dlg);
+    const fertig = () => { if(schleier === s) schleierWeg(); };
+    const sa = bewegen(s, [{opacity:0}, {opacity:1}], unten ? 200 : 180, 'ease-out');
+    if(sa) sa.onfinish = fertig; else fertig();
+    setTimeout(fertig, 500);
     bewegen(box, unten ? [{transform:'translateY(calc(100% + 40px))'}, {transform:'none'}]
                        : [{opacity:0, transform:'scale(.96)'}, {opacity:1, transform:'none'}], unten ? 260 : 180);
   }
@@ -21383,30 +21432,43 @@ function abhakenZeigen(karte, mangel, e){
   }
   const btn = karte.querySelector('.seg button[aria-pressed="true"]');
   if(btn && e) welle(btn, e.clientX, e.clientY);
-  else if(!mangel && karte.classList.contains('kompakt'))
-    bewegen(karte, [{backgroundColor:getComputedStyle(document.documentElement).getPropertyValue('--gut-hauch').trim()}, {}], 500, 'ease-out');
-  if(mangel) bewegen(karte, [{borderLeftWidth:'12px'}, {borderLeftWidth:'6px'}], 260, KURVE.raus);
+  else if(!mangel && karte.classList.contains('kompakt')) aufleuchtenSchicht(karte);
+  /* Der Balken des Mangels pulste über seine Breite (v1.239) – das ordnete
+     die Seite in jedem Bild neu an. Es bleibt beim aufspringenden ! (v1.242). */
+}
+/* Grünes Aufleuchten einer zugeklappten Karte als eigene Schicht, deren
+   Deckkraft die Grafik rechnet (v1.242; vorher die Hintergrundfarbe selbst,
+   die stockte, wenn gleich die nächste Karte abgehakt wurde). */
+function aufleuchtenSchicht(karte){
+  const s = document.createElement('span');
+  s.className = 'aufleuchten'; s.setAttribute('aria-hidden', 'true'); s.style.opacity = '0';
+  karte.appendChild(s);
+  const a = bewegen(s, [{opacity:1}, {opacity:0}], 500, 'ease-out');
+  const weg = () => s.remove();
+  if(a) a.onfinish = weg; else weg();
+  setTimeout(weg, 800);
 }
 /* Fortschrittsbalken der Kontrolle (v1.239). Gebaut wird mit dem vorigen
    Stand, fortSpielen schiebt ihn dann weich auf den neuen und zählt die Zahl
    hoch; ist alles erfasst, leuchtet er einmal auf. */
 let fortVor = null;
+const fortG = (ok, alle) => `scaleX(${alle ? (ok / alle).toFixed(4) : 0})`;
+const fortR = (ok, m, alle) => `translateX(${alle ? (ok / alle * 100).toFixed(2) : 0}%) scaleX(${alle ? (m / alle).toFixed(4) : 0})`;
 function fortHtml(ok, schlecht, alle, wort){
   const vor = fortVor && fortVor.k === offen ? fortVor : {ok, schlecht, fertig:ok + schlecht};
   fortHtml.neu = {k:offen, ok, schlecht, alle, fertig:ok + schlecht, vor};
-  const pz = x => alle ? (x / alle * 100).toFixed(2) + '%' : '0%';
   const sw = schlecht ? `${schlecht} ${wort === 'Mangel' ? (schlecht === 1 ? 'Mangel' : 'Mängel') : wort}` : '';
   return `<div class="fort" aria-label="${ok + schlecht} von ${alle} erfasst${sw ? ', ' + sw : ''}">
       <div class="fortZeile"><span class="fortZahl">${vor.fertig}</span><span>&nbsp;von ${alle}</span><span class="fortSchlecht">${esc(sw)}</span></div>
-      <div class="fortBalken"><i class="g" style="width:${pz(vor.ok)}"></i><i class="r" style="width:${pz(vor.schlecht)}"></i></div></div>`;
+      <div class="fortBalken"><i class="g" style="transform:${fortG(vor.ok, alle)}"></i><i class="r" style="transform:${fortR(vor.ok, vor.schlecht, alle)}"></i><i class="glanz"></i></div></div>`;
 }
 function fortSpielen(){
   const s = fortHtml.neu; if(!s) return;
   fortVor = {k:s.k, ok:s.ok, schlecht:s.schlecht, fertig:s.fertig};
   const box = $('#barInner .fort'); if(!box) return;
-  const pz = x => s.alle ? (x / s.alle * 100).toFixed(2) + '%' : '0%';
   const g = box.querySelector('.g'), r = box.querySelector('.r'), z = box.querySelector('.fortZahl');
-  const setzen = () => { g.style.width = pz(s.ok); r.style.width = pz(s.schlecht); };
+  z.style.minWidth = String(s.alle).length + 'ch';          // „9“ → „10“ schiebt nichts
+  const setzen = () => { g.style.transform = fortG(s.ok, s.alle); r.style.transform = fortR(s.ok, s.schlecht, s.alle); };
   if(!bewegungAn() || s.vor.fertig === s.fertig && s.vor.ok === s.ok){ setzen(); z.textContent = s.fertig; return; }
   requestAnimationFrame(() => {
     setzen();
@@ -21415,7 +21477,7 @@ function fortSpielen(){
       z.textContent = Math.round(von + (s.fertig - von) * p); if(p < 1) requestAnimationFrame(schritt); };
     requestAnimationFrame(schritt);
     if(s.fertig === s.alle && s.vor.fertig < s.alle)
-      bewegen(box.querySelector('.fortBalken'), [{boxShadow:'0 0 0 0 var(--gut)'}, {boxShadow:'0 0 0 5px rgba(0,0,0,0)'}], 600, 'ease-out');
+      bewegen(box.querySelector('.glanz'), [{opacity:0}, {opacity:.55, offset:.3}, {opacity:0}], 700, 'ease-out');   // (v1.242) Deckkraft statt Schatten
   });
 }
 /* Zeichen vor dem Namen einer bewerteten Karte (v1.238): ✓ grün, ! rot. */
